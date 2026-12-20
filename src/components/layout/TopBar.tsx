@@ -27,6 +27,7 @@ export function TopBar() {
     max_energy: 120,
     stars: 0,
     coins: 1000,
+    active_case_id: 'VA-001',
   });
   const [modal, setModal] = useState<ModalType>(null);
   const [nameInput, setNameInput] = useState('');
