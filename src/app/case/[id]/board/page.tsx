@@ -1,0 +1,319 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Network,
+  RotateCcw,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { ClueLinkItem } from '@/lib/types';
+import { findMatchingLink } from '@/lib/game-helpers';
+import {
+  BoardConnection,
+  BoardNode,
+  RedStringBoard,
+} from '@/components/game/RedStringBoard';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { loadProgress, saveProgress } from '@/lib/progress';
+
+const FALLBACK_NODES: BoardNode[] = [
+  {
+    id: 'victim_le_minh',
+    label: 'Nạn nhân: Lê Minh',
+    sublabel: '42 tuổi • Quản lý kho',
+    x: 18,
+    y: 26,
+    type: 'victim',
+    image: '/images/suspects/le-minh.jpg',
+  },
+  {
+    id: 'clue_watch',
+    label: 'Đồng hồ bỏ túi vỡ',
+    sublabel: 'Thời gian chết: 23:15',
+    x: 50,
+    y: 22,
+    type: 'clue',
+    image: '/images/clues/watch.jpg',
+  },
+  {
+    id: 'suspect_tran_hung',
+    label: 'Nghi phạm: Trần Hùng',
+    sublabel: 'Kho trưởng • Nợ nần',
+    x: 82,
+    y: 26,
+    type: 'suspect',
+    image: '/images/suspects/tran-hung.jpg',
+  },
+  {
+    id: 'clue_mud_print',
+    label: 'Vết giày bùn',
+    sublabel: 'Cỡ 42 tại hiện trường',
+    x: 30,
+    y: 72,
+    type: 'clue',
+    image: '/images/clues/mud-print.jpg',
+  },
+  {
+    id: 'clue_shoes',
+    label: 'Giày của Trần Hùng',
+    sublabel: 'Có dính bùn bến cảng',
+    x: 70,
+    y: 72,
+    type: 'clue',
+    image: '/images/clues/shoes.jpg',
+  },
+];
+
+const FALLBACK_VALID_LINKS: ClueLinkItem[] = [
+  {
+    id: 'link-1',
+    case_id: 'VA-001',
+    from_clue_id: 'clue_mud_print',
+    to_clue_id: 'clue_shoes',
+    link_label: 'Phát hiện mâu thuẫn!',
+  },
+  {
+    id: 'link-2',
+    case_id: 'VA-001',
+    from_clue_id: 'clue_watch',
+    to_clue_id: 'suspect_tran_hung',
+    link_label: 'Trùng vân tay 98.6%',
+  },
+  {
+    id: 'link-3',
+    case_id: 'VA-001',
+    from_clue_id: 'victim_le_minh',
+    to_clue_id: 'clue_watch',
+    link_label: 'Thời điểm giằng co',
+  },
+];
+
+// Tự động chia tọa độ (x, y) đẹp trên bảng bần cho số lượng node bất kỳ
+const NODE_POSITIONS = [
+  { x: 18, y: 26 },
+  { x: 50, y: 22 },
+  { x: 82, y: 26 },
+  { x: 30, y: 72 },
+  { x: 70, y: 72 },
+  { x: 50, y: 50 },
+  { x: 15, y: 65 },
+  { x: 85, y: 65 },
+];
+
+export default function EvidenceBoardPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const caseId = params?.id || 'VA-001';
+
+  const [nodes, setNodes] = useState<BoardNode[]>(FALLBACK_NODES);
+  const [validLinks, setValidLinks] = useState<ClueLinkItem[]>(FALLBACK_VALID_LINKS);
+  const [connections, setConnections] = useState<BoardConnection[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [boardCompleted, setBoardCompleted] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    async function initBoard() {
+      const [{ data: linkData }, { data: clueData }, { data: suspectData }, p] =
+        await Promise.all([
+          supabase.from('clue_links').select('*').eq('case_id', caseId),
+          supabase.from('clues').select('*').eq('case_id', caseId),
+          supabase.from('suspects').select('*').eq('case_id', caseId),
+          loadProgress(caseId),
+        ]);
+
+      const activeLinks =
+        linkData && linkData.length > 0 ? linkData : FALLBACK_VALID_LINKS;
+      setValidLinks(activeLinks);
+
+      // Dựng danh sách node động từ suspects + clues của Supabase
+      const builtNodes: BoardNode[] = [];
+      (suspectData || []).forEach((s: any, idx: number) => {
+        const pos = NODE_POSITIONS[builtNodes.length % NODE_POSITIONS.length];
+        builtNodes.push({
+          id: s.id,
+          label: s.name || `Nghi phạm ${idx + 1}`,
+          sublabel: s.role || s.motive || 'Nghi phạm',
+          x: pos.x,
+          y: pos.y,
+          type: 'suspect',
+          image: s.avatar_url || '/images/suspects/tran-hung.jpg',
+        });
+      });
+
+      (clueData || []).forEach((c: any) => {
+        const pos = NODE_POSITIONS[builtNodes.length % NODE_POSITIONS.length];
+        builtNodes.push({
+          id: c.id,
+          label: c.name || 'Chứng cứ',
+          sublabel: c.description?.slice(0, 32) || 'Vật chứng thu thập',
+          x: pos.x,
+          y: pos.y,
+          type: 'clue',
+          image: c.image_url || '/images/clues/watch.jpg',
+        });
+      });
+
+      setNodes(builtNodes.length > 0 ? builtNodes : FALLBACK_NODES);
+
+      if (p.board_links && p.board_links.length > 0) {
+        const mapped = p.board_links.map((l) => {
+          const match = findMatchingLink(l.from, l.to, activeLinks);
+          return { from: l.from, to: l.to, label: match?.link_label };
+        });
+        setConnections(mapped);
+        if (mapped.length >= activeLinks.length) {
+          setBoardCompleted(true);
+        }
+      }
+    }
+
+    initBoard();
+  }, [caseId]);
+
+  const handleSelectNode = async (id: string) => {
+    if (!selectedId) {
+      setSelectedId(id);
+      setFeedback(null);
+      return;
+    }
+
+    if (selectedId === id) {
+      setSelectedId(null);
+      return;
+    }
+
+    const match = findMatchingLink(selectedId, id, validLinks);
+    if (match) {
+      const exists = connections.some(
+        (c) =>
+          (c.from === selectedId && c.to === id) ||
+          (c.from === id && c.to === selectedId)
+      );
+
+      if (!exists) {
+        const updated: BoardConnection[] = [
+          ...connections,
+          { from: selectedId, to: id, label: match.link_label },
+        ];
+        setConnections(updated);
+        localStorage.setItem(`board_${caseId}`, JSON.stringify(updated));
+
+        await saveProgress(caseId, {
+          board_links: updated.map((c) => ({ from: c.from, to: c.to })),
+        });
+
+        if (updated.length >= validLinks.length) {
+          setBoardCompleted(true);
+          await saveProgress(caseId, { board_done: true } as any);
+          setFeedback({
+            type: 'success',
+            text: 'Đã xâu chuỗi toàn bộ manh mối! Đang chuyển sang phòng Thẩm vấn...',
+          });
+          setTimeout(() => {
+            router.push(`/case/${caseId}/interrogate`);
+          }, 1500);
+          setSelectedId(null);
+          return;
+        }
+      }
+
+      setFeedback({
+        type: 'success',
+        text: `Đã nối chính xác: ${match.link_label || 'Có mối liên hệ!'}`,
+      });
+    } else {
+      setFeedback({
+        type: 'error',
+        text: 'Hai manh mối này chưa có mối liên hệ trực tiếp. Hãy thử lại!',
+      });
+    }
+
+    setSelectedId(null);
+  };
+
+  const handleReset = async () => {
+    setConnections([]);
+    setSelectedId(null);
+    setBoardCompleted(false);
+    setFeedback(null);
+    localStorage.removeItem(`board_${caseId}`);
+
+    await saveProgress(caseId, { board_links: [], board_done: false } as any);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-black uppercase tracking-wide text-white">
+            <Network className="h-6 w-6 text-amber-400" />
+            <span>Bảng Manh mối • {caseId}</span>
+          </h1>
+          <p className="text-xs text-slate-400">
+            Click chọn 2 thẻ liên tiếp để kéo dây đỏ. Đã nối: {connections.length}/{validLinks.length} mối liên hệ.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleReset}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800"
+        >
+          <RotateCcw className="h-4 w-4" />
+          <span>Xóa dây nối</span>
+        </button>
+      </div>
+
+      {boardCompleted && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/60 bg-emerald-950/50 px-4 py-3 text-sm font-bold text-emerald-300">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5" />
+            <span>
+              Đã xâu chuỗi toàn bộ manh mối! Đang chuyển sang phòng Thẩm vấn...
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push(`/case/${caseId}/interrogate`)}
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black uppercase text-slate-950 hover:bg-emerald-400"
+          >
+            <span>Đi ngay</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      <RedStringBoard
+        nodes={nodes}
+        connections={connections}
+        selectedNodeId={selectedId}
+        onSelectNode={handleSelectNode}
+      />
+
+      {feedback && (
+        <GlassCard
+          className={`flex items-center gap-3 p-4 text-sm font-semibold ${
+            feedback.type === 'success'
+              ? 'border-emerald-500/40 text-emerald-300'
+              : 'border-rose-500/40 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle2 className="h-5 w-5 shrink-0" />
+          ) : (
+            <AlertCircle className="h-5 w-5 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
+        </GlassCard>
+      )}
+    </div>
+  );
+}

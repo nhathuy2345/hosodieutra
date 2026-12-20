@@ -1,0 +1,60 @@
+export type CaseStatus = 'DRAFT' | 'TESTING' | 'PUBLISHED' | 'SCHEDULED';
+
+export interface CaseItem {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  difficulty: number;
+  chapters: number;
+  status: CaseStatus;
+  cover_image_url: string | null;
+  play_count: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface LocationItem {
+  id: string;
+  case_id: string;
+  name: string;
+  description: string | null;
+  map_x: number; // Tọa độ X (%) trên bản đồ
+  map_y: number; // Tọa độ Y (%) trên bản đồ
+  energy_cost: number;
+  unlock_clue_id: string | null;
+  scene_bg_url: string | null;
+}
+
+export interface ClueItem {
+  id: string;
+  case_id: string;
+  location_id: string | null;
+  name: string;
+  description: string | null;
+  hotspot_x: number; // Tọa độ X (%) trên ảnh hiện trường
+  hotspot_y: number; // Tọa độ Y (%) trên ảnh hiện trường
+  requires_uv: boolean;
+  forensic_match_target: string | null;
+  forensic_match_percent: number | null;
+}
+
+export interface ClueLinkItem {
+  id: string;
+  case_id: string;
+  from_clue_id: string;
+  to_clue_id: string;
+  link_label: string | null;
+}
+
+export interface PlayerProgress {
+  id?: string;
+  user_id?: string;
+  case_id: string;
+  found_clues: string[];
+  linked_pairs: [string, string][];
+  forensic_done: boolean;
+  suspect_stress: number;
+  timeline_order: string[];
+  is_solved: boolean;
+  updated_at?: string;
+}

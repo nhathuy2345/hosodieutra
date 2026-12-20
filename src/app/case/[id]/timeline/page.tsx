@@ -1,0 +1,258 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { GlassCard } from '@/components/ui/GlassCard';
+import {
+  loadProgress,
+  saveProgress,
+  claimRewardOnce,
+} from '@/lib/progress';
+
+interface TimelineEvent {
+  id: string;
+  time: string;
+  title: string;
+  correctOrder: number;
+}
+
+const INITIAL_EVENTS: TimelineEvent[] = [
+  { id: 'ev1', time: '22:45', title: 'Nạn nhân Lê Minh vào Kho số 4', correctOrder: 0 },
+  { id: 'ev3', time: '23:15', title: 'Giằng co & Án mạng xảy ra', correctOrder: 2 },
+  { id: 'ev2', time: '23:05', title: 'Nghi phạm Trần Hùng xuất hiện', correctOrder: 1 },
+  { id: 'ev4', time: '23:25', title: 'Thủ phạm tẩu thoát & Đánh rơi đồng hồ', correctOrder: 3 },
+  { id: 'ev5', time: '23:45', title: 'Bảo vệ phát hiện hiện trường', correctOrder: 4 },
+];
+
+export default function TimelinePage() {
+  const params = useParams<{ id: string }>();
+  const caseId = params?.id || 'VA-001';
+
+  const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [checked, setChecked] = useState(false);
+  const [alreadyRewarded, setAlreadyRewarded] = useState(false);
+
+  useEffect(() => {
+    async function initTimeline() {
+      setLoading(true);
+      const [{ data }, progress] = await Promise.all([
+        supabase
+          .from('timeline_events')
+          .select('*')
+          .eq('case_id', caseId),
+        loadProgress(caseId),
+      ]);
+
+      let loaded: TimelineEvent[];
+      if (data && data.length > 0) {
+        loaded = data.map((row: any, idx: number) => ({
+          id: row.id || `ev-${idx}`,
+          time: row.time_label || row.time || '--:--',
+          title: row.title || row.description || 'Sự kiện chưa rõ',
+          correctOrder:
+            typeof row.correct_order === 'number'
+              ? row.correct_order
+              : typeof row.order_index === 'number'
+                ? row.order_index
+                : idx,
+        }));
+      } else {
+        loaded = [...INITIAL_EVENTS];
+      }
+
+      if (progress.timeline_done) {
+        setAlreadyRewarded(true);
+        const sorted = [...loaded].sort((a, b) => a.correctOrder - b.correctOrder);
+        setEvents(sorted);
+        setChecked(true);
+      } else {
+       // Xáo trộn ngẫu nhiên thật (Fisher-Yates), đảm bảo không trùng thứ tự đúng
+const shuffleEvents = (list: TimelineEvent[]) => {
+  const arr = [...list];
+  if (arr.length <= 1) return arr;
+
+  const correctIds = [...list]
+    .sort((a, b) => a.correctOrder - b.correctOrder)
+    .map((e) => e.id)
+    .join(',');
+
+  do {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  } while (arr.map((e) => e.id).join(',') === correctIds);
+
+  return arr;
+};
+
+setEvents(shuffleEvents(loaded));
+
+        setChecked(false);
+      }
+
+      setLoading(false);
+    }
+
+    initTimeline();
+  }, [caseId]);
+
+  const moveItem = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= events.length) return;
+    const copy = [...events];
+    [copy[index], copy[target]] = [copy[target], copy[index]];
+    setEvents(copy);
+    setChecked(false);
+  };
+
+  // Chuẩn hóa thứ tự theo rank tăng dần của correctOrder (phòng trường hợp DB đánh số từ 1 thay vì 0)
+  const sortedIds = [...events]
+    .sort((a, b) => a.correctOrder - b.correctOrder)
+    .map((e) => e.id);
+
+  const correctCount = events.filter((ev, idx) => ev.id === sortedIds[idx]).length;
+  const accuracy =
+    events.length > 0 ? Math.round((correctCount / events.length) * 100) : 0;
+  const isSolved = events.length > 0 && correctCount === events.length;
+
+  const handleVerify = async () => {
+    setChecked(true);
+    if (isSolved && !alreadyRewarded) {
+      await saveProgress(caseId, { timeline_done: true });
+      await claimRewardOnce(`${caseId}:timeline:solved`, 1000, 50);
+      setAlreadyRewarded(true);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="py-12 text-center text-sm text-slate-400">
+        Đang tải dữ liệu dòng thời gian cho vụ án {caseId}...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-black uppercase tracking-wide text-white">
+            <Clock className="h-6 w-6 text-amber-400" />
+            <span>Tái hiện vụ án • {caseId}</span>
+          </h1>
+          <p className="text-xs text-slate-400">
+            Sắp xếp đúng trình tự {events.length} sự kiện xảy ra trong vụ án bằng các mũi tên trái/phải.
+          </p>
+        </div>
+
+        <GlassCard className="px-4 py-2 text-xs font-bold">
+          Độ chính xác:{' '}
+          <span className={isSolved ? 'text-emerald-400' : 'text-amber-300'}>
+            {accuracy}% ({correctCount}/{events.length} sự kiện khớp)
+          </span>
+        </GlassCard>
+      </div>
+
+      {/* Trục thời gian */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
+        {events.map((ev, index) => {
+          const isMatch = ev.id === sortedIds[index];
+          return (
+            <GlassCard
+              key={ev.id}
+              className={`flex flex-col justify-between p-4 transition ${
+                checked
+                  ? isMatch
+                    ? 'border-emerald-500/70 bg-emerald-950/30'
+                    : 'border-amber-500/70 bg-amber-950/25'
+                  : 'border-slate-600/50'
+              }`}
+            >
+              <div>
+                <div className="inline-block rounded bg-slate-800 px-2.5 py-1 text-xs font-black text-amber-400">
+                  {ev.time}
+                </div>
+                <p className="mt-3 text-sm font-semibold leading-snug text-slate-100">
+                  {ev.title}
+                </p>
+              </div>
+
+              <div className="mt-4 space-y-2">
+                {checked && (
+                  <div
+                    className={`flex items-center gap-1 text-[11px] font-bold ${
+                      isMatch ? 'text-emerald-400' : 'text-amber-400'
+                    }`}
+                  >
+                    {isMatch ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5" /> ĐÃ XÁC THỰC
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="h-3.5 w-3.5" /> SAI VỊ TRÍ
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={index === 0}
+                    onClick={() => moveItem(index, -1)}
+                    className="flex flex-1 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 py-1.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-30"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={index === events.length - 1}
+                    onClick={() => moveItem(index, 1)}
+                    className="flex flex-1 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 py-1.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-30"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </GlassCard>
+          );
+        })}
+      </div>
+
+      {/* Nút xác nhận */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="text-sm text-slate-300">
+          {checked && isSolved && (
+            <span className="font-bold text-emerald-400">
+              Chúc mừng! Bạn đã tái hiện chính xác toàn bộ vụ án {caseId}.
+            </span>
+          )}
+          {checked && !isSolved && (
+            <span className="font-bold text-amber-400">
+              Vẫn còn điểm sai lệch thời gian. Hãy hoán đổi các thẻ bị đánh dấu!
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleVerify}
+          className="rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 px-8 py-3 text-sm font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110"
+        >
+          Hoàn thành tái hiện
+        </button>
+      </div>
+    </div>
+  );
+}
