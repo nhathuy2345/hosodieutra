@@ -129,6 +129,45 @@ export async function saveProgress(
   return merged;
 }
 
+// ==========================================
+// HỆ THỐNG CẤP ĐỘ & HẠNG (DỰA TRÊN STARS / XP)
+// ==========================================
+
+export interface LevelInfo {
+  level: number;
+  rank: string;
+  currentXp: number;       // XP hiện có trong cấp hiện tại
+  nextLevelXp: number;     // XP cần để lên cấp tiếp theo
+  progressPercent: number; // % thanh kinh nghiệm (0 - 100)
+}
+
+/**
+ * Tính Level, Rank và thanh tiến độ từ tổng điểm kinh nghiệm (stars)
+ * Mặc định: cứ 100 XP (stars) lên 1 cấp
+ */
+export function getLevelInfo(totalStars: number): LevelInfo {
+  const safeXp = Math.max(0, totalStars || 0);
+  const xpPerLevel = 100;
+  const level = Math.floor(safeXp / xpPerLevel) + 1;
+  const currentXp = safeXp % xpPerLevel;
+  const progressPercent = Math.min(100, Math.round((currentXp / xpPerLevel) * 100));
+
+  let rank = 'Thanh tra tập sự';
+  if (level >= 15) rank = 'Huyền thoại Phá án';
+  else if (level >= 10) rank = 'Trưởng ban Điều tra';
+  else if (level >= 7) rank = 'Thám tử Kỳ cựu';
+  else if (level >= 4) rank = 'Điều tra viên Chính';
+  else if (level >= 2) rank = 'Điều tra viên';
+
+  return {
+    level,
+    rank,
+    currentXp,
+    nextLevelXp: xpPerLevel,
+    progressPercent,
+  };
+}
+
 export interface PlayerProfile {
   id: string;
   display_name: string;
@@ -166,8 +205,15 @@ export async function loadProfile(): Promise<PlayerProfile> {
       .maybeSingle();
 
     if (!error && data) {
-      localStorage.setItem(localKey, JSON.stringify(data));
-      return data as PlayerProfile;
+      const info = getLevelInfo(data.stars ?? 0);
+      const synced: PlayerProfile = {
+        ...fallback,
+        ...data,
+        level: info.level,
+        rank: info.rank,
+      };
+      localStorage.setItem(localKey, JSON.stringify(synced));
+      return synced;
     }
 
     // Nếu chưa có trên DB thì tạo mới
@@ -186,7 +232,12 @@ export async function loadProfile(): Promise<PlayerProfile> {
   }
 
   const saved = typeof window !== 'undefined' ? localStorage.getItem(localKey) : null;
-  return saved ? { ...fallback, ...JSON.parse(saved) } : fallback;
+  if (saved) {
+    const parsed = { ...fallback, ...JSON.parse(saved) } as PlayerProfile;
+    const info = getLevelInfo(parsed.stars ?? 0);
+    return { ...parsed, level: info.level, rank: info.rank };
+  }
+  return fallback;
 }
 
 /** Cập nhật năng lượng / sao / tiền */
@@ -195,7 +246,9 @@ export async function updateProfile(
 ): Promise<PlayerProfile> {
   const current = await loadProfile();
   const merged: PlayerProfile = { ...current, ...patch };
-  merged.level = Math.max(1, Math.floor(merged.stars / 100) + 1);
+  const info = getLevelInfo(merged.stars ?? 0);
+  merged.level = info.level;
+  merged.rank = info.rank;
 
   localStorage.setItem(`profile_${merged.id}`, JSON.stringify(merged));
 
@@ -211,6 +264,8 @@ export interface ClaimRewardResult {
   already_claimed: boolean;
   coins: number;
   stars: number;
+  level?: number;
+  rank?: string;
 }
 
 /**
@@ -237,16 +292,32 @@ export async function claimRewardOnce(
 
   const result = data as ClaimRewardResult;
 
-  // Đồng bộ lại profile localStorage khi cộng thưởng thành công
-  if (result.claimed && typeof window !== 'undefined') {
-    const localKey = `profile_${playerId}`;
-    const saved = localStorage.getItem(localKey);
-    if (saved) {
-      const parsed = JSON.parse(saved) as PlayerProfile;
-      parsed.coins = result.coins;
-      parsed.stars = result.stars;
-      parsed.level = Math.max(1, Math.floor(result.stars / 100) + 1);
-      localStorage.setItem(localKey, JSON.stringify(parsed));
+  // Đồng bộ lại level & rank lên Supabase và localStorage khi cộng thưởng thành công
+  if (result.claimed) {
+    const info = getLevelInfo(result.stars);
+    result.level = info.level;
+    result.rank = info.rank;
+
+    await supabase
+      .from('player_profiles')
+      .update({
+        level: info.level,
+        rank: info.rank,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', playerId);
+
+    if (typeof window !== 'undefined') {
+      const localKey = `profile_${playerId}`;
+      const saved = localStorage.getItem(localKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as PlayerProfile;
+        parsed.coins = result.coins;
+        parsed.stars = result.stars;
+        parsed.level = info.level;
+        parsed.rank = info.rank;
+        localStorage.setItem(localKey, JSON.stringify(parsed));
+      }
     }
   }
 

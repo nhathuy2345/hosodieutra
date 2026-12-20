@@ -13,7 +13,12 @@ import {
   X,
   Check,
 } from 'lucide-react';
-import { loadProfile, updateProfile, PlayerProfile } from '@/lib/progress';
+import {
+  loadProfile,
+  updateProfile,
+  getLevelInfo,
+  PlayerProfile,
+} from '@/lib/progress';
 
 type ModalType = 'settings' | 'mail' | 'trophy' | 'shield' | 'bell' | null;
 
@@ -39,6 +44,8 @@ export function TopBar() {
       setNameInput(p.display_name);
     });
   }, []);
+
+  const levelInfo = getLevelInfo(profile.stars);
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +82,19 @@ export function TopBar() {
               {profile.display_name}
             </div>
             <div className="text-[11px] text-amber-300/90">
-              {profile.rank} • Lvl {profile.level}
+              {levelInfo.rank} • Lvl {levelInfo.level}
+            </div>
+            {/* Thanh tiến độ kinh nghiệm (XP) */}
+            <div className="mt-1 flex items-center gap-2">
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-500"
+                  style={{ width: `${levelInfo.progressPercent}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-semibold text-slate-400">
+                {levelInfo.currentXp}/{levelInfo.nextLevelXp} XP
+              </span>
             </div>
           </div>
         </button>
@@ -226,9 +245,62 @@ export function TopBar() {
             )}
 
             {modal === 'shield' && (
-              <div className="space-y-2 text-xs text-slate-300">
-                <p>Cấp bậc hiện tại: <strong className="text-amber-300">{profile.rank}</strong> (Level {profile.level})</p>
-                <p>Cứ mỗi 100 Sao bạn sẽ tự động tăng 1 Level.</p>
+              <div className="space-y-3 text-xs text-slate-300">
+                <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-3">
+                  <div className="flex items-center justify-between">
+                    <span>
+                      Cấp bậc hiện tại:{' '}
+                      <strong className="text-amber-300">{levelInfo.rank}</strong>
+                    </span>
+                    <span className="font-bold text-white">
+                      Lvl {levelInfo.level}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-500"
+                      style={{ width: `${levelInfo.progressPercent}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+                    <span>
+                      {levelInfo.currentXp} / {levelInfo.nextLevelXp} XP
+                    </span>
+                    <span>
+                      Còn {levelInfo.nextLevelXp - levelInfo.currentXp} XP để lên cấp
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/40 p-3 text-[11px]">
+                  <div className="mb-1 font-bold uppercase text-slate-400">
+                    Lộ trình thăng hạng
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 1</span>
+                    <span>Thanh tra tập sự</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 2 - 3</span>
+                    <span>Điều tra viên</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 4 - 6</span>
+                    <span>Điều tra viên Chính</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 7 - 9</span>
+                    <span>Thám tử Kỳ cựu</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 10 - 14</span>
+                    <span>Trưởng ban Điều tra</span>
+                  </div>
+                  <div className="flex justify-between text-amber-300">
+                    <span>Lvl 15+</span>
+                    <span>Huyền thoại Phá án</span>
+                  </div>
+                </div>
               </div>
             )}
 
