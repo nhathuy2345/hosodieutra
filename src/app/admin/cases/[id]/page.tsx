@@ -5,14 +5,17 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  Check,
   Clock,
   Crosshair,
   MapPin,
   Network,
+  Pencil,
   Plus,
   Search,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { ClueItem, ClueLinkItem, LocationItem } from '@/lib/types';
@@ -55,7 +58,7 @@ export default function AdminCaseDetailPage() {
     scene_bg_url: '/images/scenes/kho-so-4.jpg',
   });
 
-  // Form thêm manh mối (đã bổ sung description, image_url, requires_uv)
+  // Form thêm manh mối
   const [clueForm, setClueForm] = useState({
     id: '',
     location_id: '',
@@ -66,6 +69,11 @@ export default function AdminCaseDetailPage() {
     hotspot_y: 50,
     requires_uv: false,
   });
+
+  // State sửa nhanh ảnh & mô tả cho manh mối đã có
+  const [editingClueId, setEditingClueId] = useState<string | null>(null);
+  const [editClueUrl, setEditClueUrl] = useState('');
+  const [editClueDesc, setEditClueDesc] = useState('');
 
   // Form thêm nghi phạm
   const [suspectForm, setSuspectForm] = useState({
@@ -194,6 +202,29 @@ export default function AdminCaseDetailPage() {
     loadData();
   };
 
+  const handleStartEditClue = (clue: any) => {
+    setEditingClueId(clue.id);
+    setEditClueUrl(clue.image_url || '');
+    setEditClueDesc(clue.description || '');
+  };
+
+  const handleSaveEditClue = async (id: string) => {
+    const { error } = await supabase
+      .from('clues')
+      .update({
+        image_url: editClueUrl.trim() || null,
+        description: editClueDesc.trim() || null,
+      })
+      .eq('id', id);
+
+    if (error) {
+      alert(`Lỗi cập nhật manh mối: ${error.message}`);
+      return;
+    }
+    setEditingClueId(null);
+    loadData();
+  };
+
   const handleAddSuspect = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!suspectForm.id.trim() || !suspectForm.name.trim()) return;
@@ -280,7 +311,6 @@ export default function AdminCaseDetailPage() {
   const cluePreviewBg =
     selectedClueLocation?.scene_bg_url || '/images/scenes/kho-so-4.jpg';
 
-  // Gộp cả clues và suspects vào danh sách node để nối dây đỏ tự do
   const linkableNodes = [
     ...clues.map((c) => ({ id: c.id, label: `[Vật chứng] ${c.name}` })),
     ...suspects.map((s) => ({ id: s.id, label: `[Nghi phạm] ${s.name}` })),
@@ -400,7 +430,7 @@ export default function AdminCaseDetailPage() {
           </div>
         </GlassCard>
 
-        {/* PHẦN 2: MANH MỐI + ẢNH RIÊNG + TỌA ĐỘ HIỆN TRƯỜNG */}
+        {/* PHẦN 2: MANH MỐI + ẢNH RIÊNG + SỬA NHANH */}
         <GlassCard className="space-y-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-black uppercase text-amber-300">
@@ -517,42 +547,96 @@ export default function AdminCaseDetailPage() {
           </form>
 
           <div className="space-y-2">
-            {clues.map((clue: any) => (
-              <div
-                key={clue.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-700/70 bg-slate-950/60 px-4 py-2.5 text-xs"
-              >
-                <div className="flex items-center gap-3">
-                  {clue.image_url && (
-                    <img
-                      src={clue.image_url}
-                      alt={clue.name}
-                      className="h-9 w-9 rounded object-cover"
-                    />
-                  )}
-                  <div>
-                    <span className="font-bold text-amber-300">{clue.id}</span> —{' '}
-                    <span className="font-semibold text-white">{clue.name}</span>{' '}
-                    <span className="text-slate-400">
-                      (Vị trí: {clue.hotspot_x}%, {clue.hotspot_y}%)
-                      {clue.requires_uv ? ' • UV' : ''}
-                    </span>
-                    {clue.description && (
-                      <div className="text-[11px] text-slate-400">
-                        {clue.description}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteClue(clue.id)}
-                  className="text-rose-400 hover:text-rose-300"
+            {clues.map((clue: any) => {
+              const isEditing = editingClueId === clue.id;
+              return (
+                <div
+                  key={clue.id}
+                  className="flex flex-col gap-2 rounded-lg border border-slate-700/70 bg-slate-950/60 px-4 py-2.5 text-xs"
                 >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      {clue.image_url && (
+                        <img
+                          src={clue.image_url}
+                          alt={clue.name}
+                          className="h-9 w-9 rounded object-cover"
+                        />
+                      )}
+                      <div>
+                        <span className="font-bold text-amber-300">{clue.id}</span> —{' '}
+                        <span className="font-semibold text-white">{clue.name}</span>{' '}
+                        <span className="text-slate-400">
+                          (Vị trí: {clue.hotspot_x}%, {clue.hotspot_y}%)
+                          {clue.requires_uv ? ' • UV' : ''}
+                        </span>
+                        {!isEditing && clue.description && (
+                          <div className="text-[11px] text-slate-400">
+                            {clue.description}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {!isEditing ? (
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditClue(clue)}
+                          title="Sửa ảnh & mô tả"
+                          className="rounded p-1 text-amber-400 hover:bg-slate-800 hover:text-amber-300"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveEditClue(clue.id)}
+                            title="Lưu"
+                            className="rounded p-1 text-emerald-400 hover:bg-slate-800"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingClueId(null)}
+                            title="Hủy"
+                            className="rounded p-1 text-slate-400 hover:bg-slate-800"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClue(clue.id)}
+                        className="rounded p-1 text-rose-400 hover:bg-slate-800 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditing && (
+                    <div className="grid grid-cols-1 gap-2 border-t border-slate-800 pt-2 md:grid-cols-2">
+                      <input
+                        placeholder="URL ảnh thẻ Polaroid (https://... hoặc /images/clues/...)"
+                        value={editClueUrl}
+                        onChange={(e) => setEditClueUrl(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                      />
+                      <input
+                        placeholder="Mô tả vật chứng"
+                        value={editClueDesc}
+                        onChange={(e) => setEditClueDesc(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </GlassCard>
 
