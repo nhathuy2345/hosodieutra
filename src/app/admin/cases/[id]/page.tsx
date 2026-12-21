@@ -5,14 +5,19 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   Clock,
   Crosshair,
+  Loader2,
   MapPin,
   Network,
   Pencil,
   Plus,
   Search,
+  Save,
+  Sparkles,
+  Star,
   Trash2,
   User,
   X,
@@ -46,6 +51,17 @@ export default function AdminCaseDetailPage() {
   const [suspects, setSuspects] = useState<SuspectRow[]>([]);
   const [links, setLinks] = useState<ClueLinkItem[]>([]);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEventRow[]>([]);
+  const [timelineLoadError, setTimelineLoadError] = useState('');
+  const [briefingSummary, setBriefingSummary] = useState('');
+  const [briefingGuide, setBriefingGuide] = useState('');
+  const [caseTitle, setCaseTitle] = useState('');
+  const [caseDifficulty, setCaseDifficulty] = useState(3);
+  const [difficultyReason, setDifficultyReason] = useState('');
+  const [difficultyError, setDifficultyError] = useState('');
+  const [assessingDifficulty, setAssessingDifficulty] = useState(false);
+  const [briefingError, setBriefingError] = useState('');
+  const [briefingSaved, setBriefingSaved] = useState('');
+  const [savingBriefing, setSavingBriefing] = useState(false);
 
   // Form thêm địa điểm
   const [locForm, setLocForm] = useState({
@@ -101,12 +117,14 @@ export default function AdminCaseDetailPage() {
 
   const loadData = async () => {
     const [
+      { data: caseData, error: caseError },
       { data: locs },
       { data: cls },
       { data: sps },
       { data: lnks },
-      { data: evs },
+      { data: evs, error: timelineError },
     ] = await Promise.all([
+      supabase.from('cases').select('*').eq('id', caseId).maybeSingle(),
       supabase.from('locations').select('*').eq('case_id', caseId),
       supabase.from('clues').select('*').eq('case_id', caseId),
       supabase.from('suspects').select('*').eq('case_id', caseId),
@@ -117,16 +135,138 @@ export default function AdminCaseDetailPage() {
         .eq('case_id', caseId)
         .order('correct_order', { ascending: true }),
     ]);
+    if (caseError) {
+      setBriefingError(`Lỗi tải hồ sơ vụ án: ${caseError.message}`);
+    } else if (caseData) {
+      setCaseTitle(caseData.title || caseId);
+      setCaseDifficulty(Number(caseData.difficulty) || 3);
+      setDifficultyReason(caseData.difficulty_reason || '');
+      setBriefingSummary(caseData.briefing_summary || '');
+      setBriefingGuide(caseData.briefing_guide || '');
+      setBriefingError('');
+    }
     if (locs) setLocations(locs);
     if (cls) setClues(cls);
     if (sps) setSuspects(sps);
     if (lnks) setLinks(lnks);
-    if (evs) setTimelineEvents(evs);
+    if (timelineError) {
+      setTimelineEvents([]);
+      setTimelineLoadError(`Không tải được timeline từ Supabase: ${timelineError.message}`);
+    } else {
+      setTimelineEvents(evs || []);
+      setTimelineLoadError('');
+    }
   };
 
   useEffect(() => {
     loadData();
   }, [caseId]);
+
+  const handleSaveBriefing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBriefing(true);
+    setBriefingError('');
+    setBriefingSaved('');
+
+    const { error } = await supabase
+      .from('cases')
+      .update({
+        briefing_summary: briefingSummary.trim() || null,
+        briefing_guide: briefingGuide.trim() || null,
+      })
+      .eq('id', caseId);
+
+    setSavingBriefing(false);
+    if (error) {
+      setBriefingError(
+        `Không lưu được hồ sơ: ${error.message}. Hãy đảm bảo migration thêm các trường briefing_summary và briefing_guide đã được áp dụng trong Supabase.`
+      );
+      return;
+    }
+    setBriefingSaved('Đã lưu nội dung hồ sơ nhập môn lên Supabase.');
+  };
+
+  const handleAssessDifficulty = async () => {
+    setAssessingDifficulty(true);
+    setDifficultyError('');
+
+    try {
+      const response = await fetch('/api/admin/assess-difficulty', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          caseData: {
+            id: caseId,
+            title: caseTitle || caseId,
+            summary: briefingSummary,
+            guide: briefingGuide,
+            locations: locations.map(({ name, description }) => ({ name, description })),
+            clues: clues.map(
+              ({
+                id,
+                location_id,
+                name,
+                description,
+                requires_uv,
+                forensic_match_target,
+                forensic_match_percent,
+              }) => ({
+                id,
+                location_id,
+                name,
+                description,
+                requires_uv,
+                forensic_match_target,
+                forensic_match_percent,
+              })
+            ),
+            suspects: suspects.map(({ name, role, motive, alibi }) => ({
+              name,
+              role,
+              motive,
+              alibi,
+            })),
+            clueLinks: links.map(
+              ({ from_clue_id, to_clue_id, link_label }) => ({
+                from_clue_id,
+                to_clue_id,
+                link_label,
+              })
+            ),
+            timeline: timelineEvents.map(({ time_label, title, correct_order }) => ({
+              time_label,
+              title,
+              correct_order,
+            })),
+          },
+        }),
+      });
+      const assessment = await response.json();
+      if (!response.ok) {
+        throw new Error(assessment.error || 'Không thể đánh giá độ khó.');
+      }
+
+      const { error } = await supabase
+        .from('cases')
+        .update({
+          difficulty: assessment.difficulty,
+          difficulty_reason: assessment.reason,
+        })
+        .eq('id', caseId);
+      if (error) {
+        throw new Error(`AI đã đánh giá nhưng không lưu được: ${error.message}`);
+      }
+
+      setCaseDifficulty(assessment.difficulty);
+      setDifficultyReason(assessment.reason);
+    } catch (error) {
+      setDifficultyError(
+        error instanceof Error ? error.message : 'Lỗi đánh giá độ khó bằng AI.'
+      );
+    } finally {
+      setAssessingDifficulty(false);
+    }
+  };
 
   /** Tính tọa độ X, Y (%) khi click trực tiếp lên ảnh */
   const getClickPercent = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -238,7 +378,14 @@ export default function AdminCaseDetailPage() {
       avatar_url: suspectForm.avatar_url.trim() || null,
     });
     if (error) {
-      alert(`Lỗi thêm nghi phạm: ${error.message}`);
+      const missingField = ['alibi', 'avatar_url'].find((field) =>
+        error.message.includes(`'${field}'`)
+      );
+      alert(
+        missingField
+          ? `Lỗi thêm nghi phạm: Supabase chưa có cột ${missingField}. Hãy chạy migration 20261221163500_add_suspect_interrogation_fields.sql trong Supabase SQL Editor rồi thử lại.`
+          : `Lỗi thêm nghi phạm: ${error.message}`
+      );
       return;
     }
     setSuspectForm({
@@ -338,6 +485,123 @@ export default function AdminCaseDetailPage() {
             Chơi thử vụ án
           </Link>
         </div>
+
+        <GlassCard className="space-y-4 border-amber-500/30 p-5">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5 text-amber-400" />
+            <div>
+              <h2 className="text-sm font-black uppercase text-amber-300">
+                Hồ sơ nhập môn trên trang Home
+              </h2>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Nội dung này hiển thị trong nút “Đọc hồ sơ & cách phá án” của vụ án {caseId}.
+                Để trống phần tóm lược sẽ dùng nội dung dự phòng.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveBriefing} className="space-y-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-200">Tóm lược vụ án</span>
+              <textarea
+                rows={4}
+                value={briefingSummary}
+                onChange={(e) => setBriefingSummary(e.target.value)}
+                placeholder="Bối cảnh, nạn nhân, tình huống mở đầu và câu hỏi điều tra — tránh tiết lộ lời giải."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-200">Ghi chú / hướng dẫn riêng cho vụ án</span>
+              <textarea
+                rows={3}
+                value={briefingGuide}
+                onChange={(e) => setBriefingGuide(e.target.value)}
+                placeholder="Gợi ý người chơi cần chú ý điều gì hoặc cách tiếp cận hồ sơ này."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </label>
+
+            {briefingError && (
+              <p role="alert" className="text-xs font-semibold text-rose-300">
+                {briefingError}
+              </p>
+            )}
+            {briefingSaved && (
+              <p role="status" className="text-xs font-semibold text-emerald-300">
+                {briefingSaved}
+              </p>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingBriefing}
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {savingBriefing ? 'Đang lưu...' : 'Lưu hồ sơ nhập môn'}
+              </button>
+            </div>
+          </form>
+        </GlassCard>
+
+        <GlassCard className="space-y-4 border-violet-500/30 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-black uppercase text-violet-300">
+                <Sparkles className="h-4 w-4" />
+                AI đánh giá độ khó
+              </h2>
+              <p className="mt-1 text-[11px] text-slate-400">
+                AI xem tổng thể địa điểm, manh mối, nghi phạm, liên kết và timeline; kết quả sẽ cập nhật lên hồ sơ vụ án.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAssessDifficulty}
+              disabled={assessingDifficulty}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-violet-500 px-4 py-2.5 text-xs font-black uppercase text-white transition hover:bg-violet-400 disabled:cursor-wait disabled:opacity-60"
+            >
+              {assessingDifficulty ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {assessingDifficulty ? 'Đang đánh giá...' : 'Đánh giá lại'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
+            <div className="flex items-center gap-1" aria-label={`Độ khó ${caseDifficulty} trên 5`}>
+              {Array.from({ length: 5 }, (_, index) => (
+                <Star
+                  key={index}
+                  className={`h-5 w-5 ${
+                    index < caseDifficulty
+                      ? 'fill-amber-400 text-amber-400'
+                      : 'text-slate-700'
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-xs font-black text-white">
+              {caseDifficulty}/5 • {['Rất dễ', 'Dễ', 'Trung bình', 'Khó', 'Rất khó'][caseDifficulty - 1]}
+            </span>
+            {difficultyReason && (
+              <p className="w-full text-xs leading-relaxed text-slate-300">
+                {difficultyReason}
+              </p>
+            )}
+          </div>
+
+          {difficultyError && (
+            <p role="alert" className="text-xs font-semibold text-rose-300">
+              {difficultyError}
+            </p>
+          )}
+        </GlassCard>
 
         {/* PHẦN 1: ĐỊA ĐIỂM + CHỌN TỌA ĐỘ TRÊN BẢN ĐỒ */}
         <GlassCard className="space-y-4 p-5">
@@ -807,8 +1071,14 @@ export default function AdminCaseDetailPage() {
         {/* PHẦN 5: TRỤC THỜI GIAN (TIMELINE EVENTS) */}
         <GlassCard className="space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-sm font-black uppercase text-emerald-400">
-            <Clock className="h-4 w-4" /> Sự kiện Trục thời gian ({timelineEvents.length})
+            <Clock className="h-4 w-4" /> Sự kiện Trục thời gian (
+            {timelineLoadError ? 'lỗi tải' : timelineEvents.length})
           </h2>
+          {timelineLoadError && (
+            <p role="alert" className="text-xs font-semibold text-rose-300">
+              {timelineLoadError}
+            </p>
+          )}
 
           <form onSubmit={handleAddEvent} className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <input

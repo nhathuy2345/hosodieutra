@@ -5,7 +5,7 @@ export interface PlayerProgress {
   case_id: string;
   found_clues: string[];
   scanned_clues: string[];
-  board_links: { from: string; to: string }[];
+  board_links: { from: string; to: string; label?: string }[];
   stress_level: number;
   timeline_done: boolean;
   progress_percent: number;

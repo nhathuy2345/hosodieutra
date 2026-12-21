@@ -113,7 +113,14 @@ export default function EvidenceBoardPage() {
   const [validLinks, setValidLinks] = useState<ClueLinkItem[]>(FALLBACK_VALID_LINKS);
   const [connections, setConnections] = useState<BoardConnection[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pendingLink, setPendingLink] = useState<{
+    from: string;
+    to: string;
+    expectedLabel: string;
+    options: string[];
+  } | null>(null);
   const [boardCompleted, setBoardCompleted] = useState(false);
+  const [incorrectAttempts, setIncorrectAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -166,7 +173,7 @@ export default function EvidenceBoardPage() {
       if (p.board_links && p.board_links.length > 0) {
         const mapped = p.board_links.map((l) => {
           const match = findMatchingLink(l.from, l.to, activeLinks);
-          return { from: l.from, to: l.to, label: match?.link_label };
+          return { from: l.from, to: l.to, label: l.label || match?.link_label };
         });
         setConnections(mapped);
         if (mapped.length >= activeLinks.length) {
@@ -179,6 +186,7 @@ export default function EvidenceBoardPage() {
   }, [caseId]);
 
   const handleSelectNode = async (id: string) => {
+    if (pendingLink) return;
     if (!selectedId) {
       setSelectedId(id);
       setFeedback(null);
@@ -198,51 +206,94 @@ export default function EvidenceBoardPage() {
           (c.from === id && c.to === selectedId)
       );
 
-      if (!exists) {
-        const updated: BoardConnection[] = [
-          ...connections,
-          { from: selectedId, to: id, label: match.link_label },
-        ];
-        setConnections(updated);
-        localStorage.setItem(`board_${caseId}`, JSON.stringify(updated));
-
-        await saveProgress(caseId, {
-          board_links: updated.map((c) => ({ from: c.from, to: c.to })),
-        });
-
-        if (updated.length >= validLinks.length) {
-          setBoardCompleted(true);
-          await saveProgress(caseId, { board_done: true } as any);
-          setFeedback({
-            type: 'success',
-            text: 'Đã xâu chuỗi toàn bộ manh mối! Đang chuyển sang phòng Thẩm vấn...',
-          });
-          setTimeout(() => {
-            router.push(`/case/${caseId}/interrogate`);
-          }, 1500);
-          setSelectedId(null);
-          return;
-        }
+      if (exists) {
+        setFeedback({ type: 'success', text: 'Mối liên hệ này đã được xác nhận.' });
+        setSelectedId(null);
+        return;
       }
 
-      setFeedback({
-        type: 'success',
-        text: `Đã nối chính xác: ${match.link_label || 'Có mối liên hệ!'}`,
-      });
+      const expectedLabel = match.link_label || 'Mối liên hệ được xác nhận';
+      const distractors = validLinks
+        .map((link) => link.link_label)
+        .filter((label): label is string => Boolean(label) && label !== expectedLabel);
+      const options = [...new Set([expectedLabel, ...distractors])];
+      const fallbackOptions = ['Trùng hợp ngẫu nhiên', 'Không đủ dữ kiện để kết luận'];
+      for (const option of fallbackOptions) {
+        if (options.length >= 3) break;
+        if (!options.includes(option)) options.push(option);
+      }
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+      setPendingLink({ from: selectedId, to: id, expectedLabel, options });
+      setFeedback(null);
     } else {
       setFeedback({
         type: 'error',
-        text: 'Hai manh mối này chưa có mối liên hệ trực tiếp. Hãy thử lại!',
+        text: 'Chưa tìm thấy mối liên hệ trực tiếp. So sánh lại dấu vết và lời khai.',
       });
     }
 
     setSelectedId(null);
   };
 
+  const handleConfirmLink = async (selectedLabel: string) => {
+    if (!pendingLink) return;
+    if (selectedLabel !== pendingLink.expectedLabel) {
+      setIncorrectAttempts((attempts) => attempts + 1);
+      setFeedback({
+        type: 'error',
+        text: 'Giả thuyết chưa được chứng cứ xác nhận. Hãy đối chiếu dữ kiện rồi thử cách giải thích khác.',
+      });
+      return;
+    }
+
+    const updated: BoardConnection[] = [
+      ...connections,
+      {
+        from: pendingLink.from,
+        to: pendingLink.to,
+        label: pendingLink.expectedLabel,
+      },
+    ];
+    setConnections(updated);
+    setPendingLink(null);
+    localStorage.setItem(`board_${caseId}`, JSON.stringify(updated));
+
+    await saveProgress(caseId, {
+      board_links: updated.map(({ from, to, label }) => ({
+        from,
+        to,
+        label: label || undefined,
+      })),
+    });
+
+    if (updated.length >= validLinks.length) {
+      setBoardCompleted(true);
+      await saveProgress(caseId, { board_done: true } as any);
+      setFeedback({
+        type: 'success',
+        text: 'Đã xác nhận toàn bộ mối liên hệ! Đang chuyển sang phòng Thẩm vấn...',
+      });
+      setTimeout(() => {
+        router.push(`/case/${caseId}/interrogate`);
+      }, 1500);
+      return;
+    }
+
+    setFeedback({
+      type: 'success',
+      text: `Đã xác nhận: ${pendingLink.expectedLabel}`,
+    });
+  };
+
   const handleReset = async () => {
     setConnections([]);
     setSelectedId(null);
+    setPendingLink(null);
     setBoardCompleted(false);
+    setIncorrectAttempts(0);
     setFeedback(null);
     localStorage.removeItem(`board_${caseId}`);
 
@@ -258,7 +309,7 @@ export default function EvidenceBoardPage() {
             <span>Bảng Manh mối • {caseId}</span>
           </h1>
           <p className="text-xs text-slate-400">
-            Click chọn 2 thẻ liên tiếp để kéo dây đỏ. Đã nối: {connections.length}/{validLinks.length} mối liên hệ.
+            Nối hai thẻ rồi chọn cách giải thích được chứng cứ hỗ trợ. Đã xác nhận: {connections.length}/{validLinks.length} mối liên hệ · Giả thuyết sai: {incorrectAttempts}
           </p>
         </div>
 
@@ -297,6 +348,37 @@ export default function EvidenceBoardPage() {
         selectedNodeId={selectedId}
         onSelectNode={handleSelectNode}
       />
+
+      {pendingLink && (
+        <GlassCard className="space-y-3 border-amber-500/50 p-4">
+          <div className="text-xs font-black uppercase tracking-wider text-amber-300">
+            Hai dữ kiện này liên hệ với nhau theo cách nào?
+          </div>
+          <p className="text-sm text-slate-200">
+            {nodes.find((node) => node.id === pendingLink.from)?.label} ↔{' '}
+            {nodes.find((node) => node.id === pendingLink.to)?.label}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {pendingLink.options.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => handleConfirmLink(option)}
+                className="rounded-lg border border-slate-700 bg-slate-950/80 px-3 py-2.5 text-left text-xs font-semibold text-slate-200 transition hover:border-amber-400 hover:bg-amber-500/10"
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPendingLink(null)}
+            className="text-xs font-semibold text-slate-400 underline underline-offset-2 hover:text-white"
+          >
+            Hủy suy luận
+          </button>
+        </GlassCard>
+      )}
 
       {feedback && (
         <GlassCard

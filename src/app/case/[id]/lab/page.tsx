@@ -74,18 +74,20 @@ export default function ForensicLabPage() {
   const [activeTask, setActiveTask] = useState<LabTask | null>(null);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [labCompleted, setLabCompleted] = useState(false);
+  const [candidateNames, setCandidateNames] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function initLab() {
       setLoading(true);
 
-      const [{ data }, p] = await Promise.all([
+      const [{ data }, { data: suspects }, p] = await Promise.all([
         supabase
           .from('clues')
           .select('*')
           .eq('case_id', caseId)
           .not('forensic_match_target', 'is', null),
+        supabase.from('suspects').select('name').eq('case_id', caseId),
         loadProgress(caseId),
       ]);
 
@@ -110,6 +112,15 @@ export default function ForensicLabPage() {
 
       setTasks(loadedTasks);
       setActiveTask(loadedTasks[0]);
+
+      const names = [
+        ...new Set([
+          ...(suspects || []).map((suspect) => suspect.name).filter(Boolean),
+          ...loadedTasks.map((task) => task.targetName).filter(Boolean),
+          'Không khớp hồ sơ nào',
+        ]),
+      ];
+      setCandidateNames(names);
 
       const scanned = p.scanned_clues || [];
       setCompletedIds(scanned);
@@ -234,6 +245,7 @@ export default function ForensicLabPage() {
             sampleName={activeTask.sampleName}
             targetName={activeTask.targetName}
             matchPercent={activeTask.matchPercent}
+            candidateNames={candidateNames}
             alreadyDone={completedIds.includes(activeTask.id)}
             onComplete={() => handleComplete(activeTask.id)}
           />

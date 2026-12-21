@@ -353,7 +353,7 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="mb-1 block font-bold text-slate-300">
-                    Độ khó (1-5)
+                    Độ khó tạm tính (1-5)
                   </label>
                   <input
                     type="number"

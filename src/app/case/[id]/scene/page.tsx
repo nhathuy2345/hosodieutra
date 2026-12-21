@@ -94,6 +94,7 @@ export default function ScenePage() {
   const [allClues, setAllClues] = useState<ClueItem[]>([]);
   const [foundIds, setFoundIds] = useState<string[]>([]);
   const [lastFound, setLastFound] = useState<ClueItem | null>(null);
+  const [inspectedClue, setInspectedClue] = useState<ClueItem | null>(null);
   const [sceneCompleted, setSceneCompleted] = useState(false);
 
   useEffect(() => {
@@ -160,6 +161,7 @@ export default function ScenePage() {
     const updated = [...foundIds, clue.id];
     setFoundIds(updated);
     setLastFound(clue);
+    setInspectedClue(null);
     localStorage.setItem(`clues_${caseId}`, JSON.stringify(updated));
 
     await saveProgress(caseId, { found_clues: updated });
@@ -292,7 +294,14 @@ export default function ScenePage() {
             <button
               key={clue.id}
               type="button"
-              onClick={() => handleCollect(clue)}
+              aria-label={isFound ? clue.name : `Kiểm tra ${clue.requires_uv ? 'dấu vết UV' : 'dấu vết'} tại hiện trường`}
+              onClick={() => {
+                if (isFound) {
+                  setLastFound(clue);
+                  return;
+                }
+                setInspectedClue(clue);
+              }}
               style={{
                 left: `${clue.hotspot_x}%`,
                 top: `${clue.hotspot_y}%`,
@@ -311,11 +320,36 @@ export default function ScenePage() {
               ) : (
                 <Search className="h-3.5 w-3.5" />
               )}
-              <span>{clue.name}</span>
+              <span>{isFound ? clue.name : clue.requires_uv ? 'Dấu vết UV' : 'Dấu vết'}</span>
             </button>
           );
         })}
       </FlashlightLayer>
+
+      {inspectedClue && !foundIds.includes(inspectedClue.id) && (
+        <GlassCard className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
+              Ghi nhận vật chứng: {inspectedClue.name}
+            </div>
+            <p className="mt-1 text-sm text-slate-200">
+              {inspectedClue.description || 'Chưa có mô tả chi tiết cho vật chứng này.'}
+            </p>
+            {inspectedClue.forensic_match_target && (
+              <p className="mt-2 text-xs text-cyan-300">
+                Cần gửi mẫu này đến phòng pháp y để đối chiếu.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => handleCollect(inspectedClue)}
+            className="shrink-0 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-amber-400"
+          >
+            Thu thập vật chứng
+          </button>
+        </GlassCard>
+      )}
 
       {lastFound && (
         <GlassCard className="flex items-center justify-between gap-4 p-4">

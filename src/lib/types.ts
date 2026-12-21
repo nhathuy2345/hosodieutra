@@ -4,6 +4,11 @@ export interface CaseItem {
   id: string;
   title: string;
   subtitle: string | null;
+  briefing_summary?: string | null;
+  briefing_guide?: string | null;
+  difficulty_reason?: string | null;
+  summary?: string | null;
+  description?: string | null;
   difficulty: number;
   chapters: number;
   status: CaseStatus;

@@ -14,6 +14,7 @@ interface ForensicScannerProps {
   sampleName: string;
   targetName: string;
   matchPercent: number;
+  candidateNames: string[];
   alreadyDone?: boolean;
   onComplete: () => void;
 }
@@ -23,11 +24,15 @@ export function ForensicScanner({
   sampleName,
   targetName,
   matchPercent,
+  candidateNames,
   alreadyDone = false,
   onComplete,
 }: ForensicScannerProps) {
   const [scanning, setScanning] = useState(false);
   const [done, setDone] = useState(alreadyDone);
+  const [scanned, setScanned] = useState(alreadyDone);
+  const [selectedCandidate, setSelectedCandidate] = useState('');
+  const [feedback, setFeedback] = useState('');
 
   const ScanIcon =
     mode === 'dna'
@@ -48,9 +53,19 @@ export function ForensicScanner({
     setScanning(true);
     setTimeout(() => {
       setScanning(false);
-      setDone(true);
-      onComplete();
+      setScanned(true);
     }, 2000);
+  };
+
+  const handleVerify = () => {
+    if (selectedCandidate !== targetName) {
+      setFeedback('Kết luận chưa khớp với dữ liệu mẫu. Hãy xem lại hồ sơ đối chiếu.');
+      return;
+    }
+
+    setFeedback('');
+    setDone(true);
+    onComplete();
   };
 
   return (
@@ -72,12 +87,12 @@ export function ForensicScanner({
         {/* Hồ sơ đối chiếu */}
         <div className="relative overflow-hidden rounded-xl border border-slate-600/60 bg-slate-950/80 p-6 text-center">
           <div className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
-            Hồ sơ đối chiếu: {targetName}
+            Hồ sơ đối chiếu mù
           </div>
           <div className="relative mx-auto flex h-48 w-40 items-center justify-center rounded-lg border border-emerald-500/30 bg-slate-900">
             <ScanIcon
               className={`h-32 w-32 transition ${
-                done ? 'text-emerald-400' : 'text-slate-600'
+                done ? 'text-emerald-400' : scanned ? 'text-cyan-300' : 'text-slate-600'
               }`}
             />
           </div>
@@ -98,6 +113,32 @@ export function ForensicScanner({
               </div>
             </div>
           </div>
+        ) : scanned ? (
+          <div className="w-full space-y-3">
+            <div className="text-sm font-bold text-cyan-200">
+              Kết quả phân tích: độ tương đồng {matchPercent}%. Chọn hồ sơ phù hợp:
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {candidateNames.map((candidate) => (
+                <button
+                  key={candidate}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCandidate(candidate);
+                    setFeedback('');
+                  }}
+                  className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${
+                    selectedCandidate === candidate
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                      : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-cyan-500/60'
+                  }`}
+                >
+                  {candidate}
+                </button>
+              ))}
+            </div>
+            {feedback && <p role="status" className="text-xs font-semibold text-rose-300">{feedback}</p>}
+          </div>
         ) : (
           <div className="flex items-center gap-2 text-sm text-slate-300">
             <ScanLine className="h-5 w-5 text-cyan-400" />
@@ -107,14 +148,25 @@ export function ForensicScanner({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={handleScan}
-          disabled={scanning || done}
-          className="rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {done ? 'ĐÃ LƯU HỒ SƠ' : scanning ? 'ĐANG QUÉT...' : 'BẮT ĐẦU PHÂN TÍCH'}
-        </button>
+        {scanned && !done ? (
+          <button
+            type="button"
+            onClick={handleVerify}
+            disabled={!selectedCandidate}
+            className="rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Xác nhận kết luận
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleScan}
+            disabled={scanning || done}
+            className="rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {done ? 'ĐÃ LƯU HỒ SƠ' : scanning ? 'ĐANG QUÉT...' : 'BẮT ĐẦU PHÂN TÍCH'}
+          </button>
+        )}
       </div>
     </div>
   );

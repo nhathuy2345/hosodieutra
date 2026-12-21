@@ -39,6 +39,13 @@ const FALLBACK_CASES: CaseItem[] = [
   },
 ];
 
+const FALLBACK_CASE_SUMMARIES: Record<string, string> = {
+  'VA-001':
+    'Thi thể Lê Minh, quản lý Kho số 4 ở Bến Cảng, được phát hiện sau một cuộc giằng co. Chiếc đồng hồ vỡ dừng ở 23:15, dấu giày bùn xuất hiện gần hiện trường, còn kho trưởng Trần Hùng khẳng định mình không có mặt. Hãy kiểm tra xem lời khai có đứng vững trước các vật chứng hay không.',
+  'VA-003':
+    'Hồ sơ VA-003 xoay quanh vụ việc của một bé gái 8 tuổi tại chung cư Saigon Pearl. Chương đầu mở ra hiện trường và những câu hỏi chưa có lời giải. Hãy lần theo dấu vết, đối chiếu các lời khai và dựng lại trình tự sự kiện trước khi đưa ra kết luận.',
+};
+
 interface CaseLogSummary {
   scanned_clues: string[];
   board_links: { from: string; to: string }[];
@@ -52,6 +59,7 @@ export default function HomePage() {
   const [cases, setCases] = useState<CaseItem[]>(FALLBACK_CASES);
   const [activeCaseId, setActiveCaseId] = useState<string>('VA-001');
   const [showNotebook, setShowNotebook] = useState(false);
+  const [showBriefing, setShowBriefing] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'log' | 'archive'>('log');
   const [caseLog, setCaseLog] = useState<CaseLogSummary>({
     scanned_clues: [],
@@ -78,14 +86,15 @@ export default function HomePage() {
         data && data.length > 0 ? data : FALLBACK_CASES;
       setCases(loadedCases);
 
-      if (
+      const selectedCaseId =
         profile?.active_case_id &&
         loadedCases.some((c) => c.id === profile.active_case_id)
-      ) {
-        setActiveCaseId(profile.active_case_id);
-      } else {
-        setActiveCaseId(loadedCases[0].id);
-      }
+          ? profile.active_case_id
+          : loadedCases[0].id;
+      setActiveCaseId(selectedCaseId);
+      setShowBriefing(
+        localStorage.getItem(`briefing_seen_${selectedCaseId}`) !== 'true'
+      );
     }
 
     initHome();
@@ -138,11 +147,26 @@ export default function HomePage() {
   }, [showNotebook, activeCaseId, cases]);
 
   const activeCase = cases.find((c) => c.id === activeCaseId) || cases[0];
+  const caseSummary =
+    activeCase.briefing_summary?.trim() ||
+    activeCase.summary?.trim() ||
+    activeCase.description?.trim() ||
+    FALLBACK_CASE_SUMMARIES[activeCase.id] ||
+    `Hồ sơ "${activeCase.title}" đang mở. ${activeCase.subtitle ? `${activeCase.subtitle}. ` : ''}Thu thập chứng cứ, kiểm tra các mối liên hệ và chỉ đưa ra kết luận khi dữ kiện đủ sức xác nhận.`;
+  const caseGuide = activeCase.briefing_guide?.trim();
 
   const handleSelectCase = async (id: string) => {
     setActiveCaseId(id);
     setShowNotebook(false);
+    if (localStorage.getItem(`briefing_seen_${id}`) !== 'true') {
+      setShowBriefing(true);
+    }
     await updateProfile({ active_case_id: id });
+  };
+
+  const closeBriefing = () => {
+    localStorage.setItem(`briefing_seen_${activeCase.id}`, 'true');
+    setShowBriefing(false);
   };
 
   const openNotebook = (tab: 'log' | 'archive') => {
@@ -238,6 +262,15 @@ export default function HomePage() {
 
                   <CaseProgressBar caseId={activeCase.id} />
 
+                  <button
+                    type="button"
+                    onClick={() => setShowBriefing(true)}
+                    className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-600 bg-slate-950/70 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400/70 hover:text-amber-300"
+                  >
+                    <Briefcase className="h-3.5 w-3.5" />
+                    Đọc hồ sơ & cách phá án
+                  </button>
+
                   <Link
                     href={`/case/${activeCase.id}/scene`}
                     className="mt-1 block w-full rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 py-1.5 text-center text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110"
@@ -312,6 +345,134 @@ export default function HomePage() {
 
         <BottomBar />
       </div>
+
+      {showBriefing && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="case-briefing-title"
+            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#0f172a] p-5 shadow-2xl md:p-7"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">
+                  Hồ sơ nhập môn • {activeCase.id}
+                </div>
+                <h2
+                  id="case-briefing-title"
+                  className="mt-1 text-xl font-black uppercase text-white md:text-2xl"
+                >
+                  {activeCase.title}
+                </h2>
+                {activeCase.subtitle && (
+                  <p className="mt-1 text-xs text-slate-400">{activeCase.subtitle}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={closeBriefing}
+                aria-label="Đóng hồ sơ nhập môn"
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
+                <FileText className="h-4 w-4" />
+                Tóm lược vụ án
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-slate-200">{caseSummary}</p>
+            </div>
+
+            {caseGuide && (
+              <div className="mt-4 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4">
+                <div className="text-xs font-black uppercase tracking-wider text-cyan-300">
+                  Ghi chú từ hồ sơ
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-200">
+                  {caseGuide}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-5">
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-300">
+                Quy trình điều tra
+              </h3>
+              <ol className="mt-3 space-y-2">
+                {[
+                  {
+                    icon: Search,
+                    title: 'Khám nghiệm hiện trường',
+                    detail: 'Rà soát từng địa điểm, bật UV khi cần và kiểm tra dấu vết trước khi thu thập.',
+                  },
+                  {
+                    icon: Microscope,
+                    title: 'Phân tích pháp y',
+                    detail: 'Quét mẫu rồi chọn hồ sơ đối chiếu phù hợp với kết quả.',
+                  },
+                  {
+                    icon: Network,
+                    title: 'Xâu chuỗi chứng cứ',
+                    detail: 'Nối hai dữ kiện có liên quan và chọn lời giải thích được chứng cứ ủng hộ.',
+                  },
+                  {
+                    icon: FileSearch,
+                    title: 'Thẩm vấn nghi phạm',
+                    detail: 'Chọn vật chứng đã thu thập phù hợp với câu hỏi; dùng sai chứng cứ sẽ làm giảm độ tin cậy.',
+                  },
+                  {
+                    icon: Clock,
+                    title: 'Tái hiện vụ án',
+                    detail: 'Suy luận thứ tự sự kiện từ lời khai và vật chứng. Mốc giờ chỉ mở khi xếp đúng.',
+                  },
+                ].map((step, index) => {
+                  const Icon = step.icon;
+                  return (
+                    <li
+                      key={step.title}
+                      className="flex gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-amber-300">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <div className="text-xs font-bold text-white">
+                          {String(index + 1).padStart(2, '0')} • {step.title}
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                          {step.detail}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={closeBriefing}
+                className="rounded-lg border border-slate-700 px-4 py-2.5 text-xs font-bold text-slate-300 transition hover:bg-slate-800"
+              >
+                Để sau
+              </button>
+              <Link
+                href={`/case/${activeCase.id}/scene`}
+                onClick={closeBriefing}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-amber-400"
+              >
+                Bắt đầu điều tra
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Modal Sổ tay điều tra (2 tab: Tổng hợp manh mối + Hồ sơ các vụ án) */}
       {showNotebook && (

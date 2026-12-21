@@ -23,7 +23,7 @@ export default async function CaseLayout({ children, params }: CaseLayoutProps) 
       <nav className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/90 px-4 py-3 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <BackButton href="/" label="Trang chủ" />
+            <BackButton href="/home" label="Trang chủ" />
             <span className="rounded bg-amber-500/20 px-2 py-1 text-xs font-bold tracking-wider text-amber-400">
               VỤ ÁN: {id}
             </span>

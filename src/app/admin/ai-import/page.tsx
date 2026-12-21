@@ -19,6 +19,7 @@ interface ParsedCaseData {
     title: string;
     subtitle: string;
     difficulty: number;
+    difficulty_reason?: string;
     chapters: number;
     cover_image_url: string;
   };
@@ -30,6 +31,14 @@ interface ParsedCaseData {
     map_y: number;
     energy_cost: number;
     scene_bg_url: string;
+  }[];
+  suspects?: {
+    id: string;
+    name: string;
+    role: string | null;
+    motive: string | null;
+    alibi: string | null;
+    avatar_url: string | null;
   }[];
   clues: {
     id: string;
@@ -113,10 +122,26 @@ export default function AdminAiImportPage() {
           case_id: caseId,
           unlock_clue_id: null,
         }));
-        await supabase.from('locations').upsert(locs, { onConflict: 'id' });
+        const { error: locationsError } = await supabase
+          .from('locations')
+          .upsert(locs, { onConflict: 'id' });
+        if (locationsError) throw locationsError;
       }
 
-      // 3. Lưu manh mối (clues)
+        // 3. Lưu nghi phạm (suspects)
+        if (parsed.suspects?.length) {
+          const suspects = parsed.suspects.map((suspect) => ({
+            ...suspect,
+            id: `${caseId}_${suspect.id}`,
+            case_id: caseId,
+          }));
+          const { error: suspectsError } = await supabase
+            .from('suspects')
+            .upsert(suspects, { onConflict: 'id' });
+          if (suspectsError) throw suspectsError;
+        }
+
+        // 4. Lưu manh mối (clues)
       if (parsed.clues?.length > 0) {
         const cls = parsed.clues.map((c) => ({
           ...c,
@@ -124,10 +149,13 @@ export default function AdminAiImportPage() {
           case_id: caseId,
           location_id: c.location_id ? `${caseId}_${c.location_id}` : null,
         }));
-        await supabase.from('clues').upsert(cls, { onConflict: 'id' });
+        const { error: cluesError } = await supabase
+          .from('clues')
+          .upsert(cls, { onConflict: 'id' });
+        if (cluesError) throw cluesError;
       }
 
-      // 4. Lưu liên kết dây đỏ (clue_links)
+      // 5. Lưu liên kết dây đỏ (clue_links)
       if (parsed.clue_links?.length > 0) {
         const lnks = parsed.clue_links.map((ln, idx) => ({
           id: `link-${caseId}-${idx + 1}`,
@@ -136,10 +164,13 @@ export default function AdminAiImportPage() {
           to_clue_id: `${caseId}_${ln.to_clue_id}`,
           link_label: ln.link_label || 'Có mối liên hệ',
         }));
-        await supabase.from('clue_links').upsert(lnks, { onConflict: 'id' });
+        const { error: linksError } = await supabase
+          .from('clue_links')
+          .upsert(lnks, { onConflict: 'id' });
+        if (linksError) throw linksError;
       }
 
-      // 5. Lưu trục thời gian (timeline_events)
+      // 6. Lưu trục thời gian (timeline_events)
       if (parsed.timeline_events?.length > 0) {
         const evs = parsed.timeline_events.map((ev, idx) => ({
           id: `ev-${caseId}-${idx + 1}`,
@@ -148,7 +179,10 @@ export default function AdminAiImportPage() {
           title: ev.title,
           correct_order: ev.correct_order,
         }));
-        await supabase.from('timeline_events').upsert(evs, { onConflict: 'id' });
+        const { error: timelineError } = await supabase
+          .from('timeline_events')
+          .upsert(evs, { onConflict: 'id' });
+        if (timelineError) throw timelineError;
       }
 
       router.push(`/admin/cases/${caseId}`);
@@ -173,7 +207,7 @@ export default function AdminAiImportPage() {
             <span>Tạo vụ án tự động bằng AI</span>
           </h1>
           <p className="mt-1 text-xs text-slate-400">
-            Dán cốt truyện vụ án dài → AI tự bóc tách thành Địa điểm, Manh mối, Dây đỏ & Timeline → Bạn chỉ cần dán Link ảnh (https://...) rồi lưu.
+            AI đọc toàn bộ cốt truyện để đề xuất địa điểm, nghi phạm, manh mối, liên kết suy luận và timeline có căn cứ trong hồ sơ. Hãy rà soát kết quả trước khi lưu.
           </p>
         </div>
 
@@ -253,6 +287,12 @@ export default function AdminAiImportPage() {
               <div className="font-black text-amber-300">
                 Vụ án: {parsed.case.id} — {parsed.case.title}
               </div>
+              <p className="text-slate-300">
+                AI đánh giá: {parsed.case.difficulty}/5
+                {parsed.case.difficulty_reason
+                  ? ` — ${parsed.case.difficulty_reason}`
+                  : ''}
+              </p>
               <div className="flex flex-col gap-3 md:flex-row md:items-center">
                 <div className="h-20 w-32 shrink-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-900">
                   <img
@@ -315,7 +355,13 @@ export default function AdminAiImportPage() {
             </div>
 
             {/* 3. Tóm tắt số lượng */}
-            <div className="grid grid-cols-3 gap-3 text-center text-xs">
+            <div className="grid grid-cols-2 gap-3 text-center text-xs sm:grid-cols-4">
+              <div className="rounded-lg border border-slate-700 bg-slate-950/70 p-3">
+                <div className="text-lg font-black text-violet-300">
+                  {parsed.suspects?.length || 0}
+                </div>
+                <div className="text-slate-400">Nghi phạm</div>
+              </div>
               <div className="rounded-lg border border-slate-700 bg-slate-950/70 p-3">
                 <div className="text-lg font-black text-amber-300">{parsed.clues.length}</div>
                 <div className="text-slate-400">Manh mối</div>
@@ -331,6 +377,119 @@ export default function AdminAiImportPage() {
                   {parsed.timeline_events.length}
                 </div>
                 <div className="text-slate-400">Sự kiện Timeline</div>
+              </div>
+            </div>
+
+            {!!parsed.suspects?.length && (
+              <section className="space-y-3 rounded-xl border border-violet-500/30 bg-slate-950/60 p-4">
+                <h3 className="text-xs font-black uppercase text-violet-300">
+                  Hồ sơ nghi phạm ({parsed.suspects.length})
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {parsed.suspects.map((suspect) => (
+                    <article
+                      key={suspect.id}
+                      className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs"
+                    >
+                      <div className="font-bold text-white">{suspect.name}</div>
+                      <div className="mt-1 text-[11px] text-violet-200">
+                        {suspect.role || 'Chưa rõ vai trò'}
+                      </div>
+                      {suspect.motive && (
+                        <p className="mt-2 text-slate-300">
+                          Động cơ: {suspect.motive}
+                        </p>
+                      )}
+                      {suspect.alibi && (
+                        <p className="mt-1 leading-relaxed text-slate-400">
+                          Lời khai: {suspect.alibi}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+                <h3 className="text-xs font-black uppercase text-amber-300">
+                  Manh mối ({parsed.clues.length})
+                </h3>
+                {parsed.clues.map((clue) => {
+                  const location = parsed.locations.find(
+                    (item) => item.id === clue.location_id
+                  );
+                  return (
+                    <article
+                      key={clue.id}
+                      className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs"
+                    >
+                      <div className="font-bold text-white">{clue.name}</div>
+                      <div className="mt-1 text-[11px] text-amber-200">
+                        {location?.name || 'Chưa gắn địa điểm'}
+                      </div>
+                      <p className="mt-2 leading-relaxed text-slate-300">
+                        {clue.description}
+                      </p>
+                      {clue.forensic_match_target && (
+                        <div className="mt-2 text-[11px] text-violet-300">
+                          Đối chiếu pháp y: {clue.forensic_match_target}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </section>
+
+              <div className="space-y-4">
+                <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+                  <h3 className="text-xs font-black uppercase text-rose-300">
+                    Liên kết suy luận ({parsed.clue_links.length})
+                  </h3>
+                  {parsed.clue_links.map((link, index) => {
+                    const fromClue = parsed.clues.find(
+                      (clue) => clue.id === link.from_clue_id
+                    );
+                    const toClue = parsed.clues.find(
+                      (clue) => clue.id === link.to_clue_id
+                    );
+                    return (
+                      <div
+                        key={`${link.from_clue_id}-${link.to_clue_id}-${index}`}
+                        className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs"
+                      >
+                        <div className="font-semibold text-slate-200">
+                          {fromClue?.name || link.from_clue_id}
+                          <span className="px-2 text-rose-300">↔</span>
+                          {toClue?.name || link.to_clue_id}
+                        </div>
+                        <p className="mt-1 text-[11px] text-rose-200">
+                          {link.link_label}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </section>
+
+                <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+                  <h3 className="text-xs font-black uppercase text-emerald-300">
+                    Timeline ({parsed.timeline_events.length})
+                  </h3>
+                  {[...parsed.timeline_events]
+                    .sort((a, b) => a.correct_order - b.correct_order)
+                    .map((event) => (
+                      <div
+                        key={`${event.correct_order}-${event.time_label}-${event.title}`}
+                        className="flex gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs"
+                      >
+                        <span className="shrink-0 font-bold text-emerald-300">
+                          {event.time_label}
+                        </span>
+                        <span className="text-slate-200">{event.title}</span>
+                      </div>
+                    ))}
+                </section>
               </div>
             </div>
           </GlassCard>

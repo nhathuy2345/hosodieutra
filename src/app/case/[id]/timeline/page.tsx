@@ -26,9 +26,9 @@ interface TimelineEvent {
 
 const INITIAL_EVENTS: TimelineEvent[] = [
   { id: 'ev1', time: '22:45', title: 'Nạn nhân Lê Minh vào Kho số 4', correctOrder: 0 },
-  { id: 'ev3', time: '23:15', title: 'Giằng co & Án mạng xảy ra', correctOrder: 2 },
+  { id: 'ev3', time: '23:15', title: 'Giằng co & án mạng xảy ra', correctOrder: 2 },
   { id: 'ev2', time: '23:05', title: 'Nghi phạm Trần Hùng xuất hiện', correctOrder: 1 },
-  { id: 'ev4', time: '23:25', title: 'Thủ phạm tẩu thoát & Đánh rơi đồng hồ', correctOrder: 3 },
+  { id: 'ev4', time: '23:25', title: 'Thủ phạm tẩu thoát, đánh rơi đồng hồ', correctOrder: 3 },
   { id: 'ev5', time: '23:45', title: 'Bảo vệ phát hiện hiện trường', correctOrder: 4 },
 ];
 
@@ -151,7 +151,7 @@ setEvents(shuffleEvents(loaded));
             <span>Tái hiện vụ án • {caseId}</span>
           </h1>
           <p className="text-xs text-slate-400">
-            Sắp xếp đúng trình tự {events.length} sự kiện xảy ra trong vụ án bằng các mũi tên trái/phải.
+            Suy luận từ lời khai và vật chứng để xếp {events.length} sự kiện. Mốc giờ sẽ được mở sau khi tái hiện chính xác.
           </p>
         </div>
 
@@ -180,7 +180,7 @@ setEvents(shuffleEvents(loaded));
             >
               <div>
                 <div className="inline-block rounded bg-slate-800 px-2.5 py-1 text-xs font-black text-amber-400">
-                  {ev.time}
+                  {isSolved ? ev.time : '??:??'}
                 </div>
                 <p className="mt-3 text-sm font-semibold leading-snug text-slate-100">
                   {ev.title}
