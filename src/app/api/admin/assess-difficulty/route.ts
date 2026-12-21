@@ -1,27 +1,10 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-
-async function sha256(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(hash))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
+import { isAdminSessionValid } from '@/lib/admin-auth';
 
 export async function POST(request: Request) {
-  const username = process.env.ADMIN_USERNAME;
-  const sessionSecret = process.env.ADMIN_SESSION_SECRET;
-  if (!username || !sessionSecret) {
-    return NextResponse.json(
-      { error: 'Chưa cấu hình phiên Admin trên server.' },
-      { status: 500 }
-    );
-  }
-
   const sessionToken = (await cookies()).get('admin_session')?.value;
-  const expectedToken = await sha256(`${username}:${sessionSecret}`);
-  if (!sessionToken || sessionToken !== expectedToken) {
+  if (!(await isAdminSessionValid(sessionToken))) {
     return NextResponse.json({ error: 'Cần đăng nhập Admin.' }, { status: 401 });
   }
 

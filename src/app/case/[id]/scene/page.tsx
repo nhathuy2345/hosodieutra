@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { ClueItem, LocationItem } from '@/lib/types';
 import { FlashlightLayer, LightMode } from '@/components/game/FlashlightLayer';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { useAmbientAudio } from '@/components/audio/AmbientAudio';
 import {
   loadProgress,
   saveProgress,
@@ -82,6 +83,7 @@ const FALLBACK_CLUES: ClueItem[] = [
 ];
 
 export default function ScenePage() {
+  const { playSoundEffect } = useAmbientAudio();
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -165,7 +167,7 @@ export default function ScenePage() {
     localStorage.setItem(`clues_${caseId}`, JSON.stringify(updated));
 
     await saveProgress(caseId, { found_clues: updated });
-    await claimRewardOnce(`${caseId}:clue:${clue.id}`, 100, 0);
+    await claimRewardOnce(`${caseId}:clue:${clue.id}`);
 
     // Chỉ chuyển sang Phòng Pháp Y khi nhặt đủ chứng cứ của TẤT CẢ hiện trường
     const allFound =
@@ -296,6 +298,7 @@ export default function ScenePage() {
               type="button"
               aria-label={isFound ? clue.name : `Kiểm tra ${clue.requires_uv ? 'dấu vết UV' : 'dấu vết'} tại hiện trường`}
               onClick={() => {
+                playSoundEffect('paper');
                 if (isFound) {
                   setLastFound(clue);
                   return;

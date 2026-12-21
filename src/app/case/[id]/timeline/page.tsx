@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { useAmbientAudio } from '@/components/audio/AmbientAudio';
 import {
   loadProgress,
   saveProgress,
@@ -33,6 +34,7 @@ const INITIAL_EVENTS: TimelineEvent[] = [
 ];
 
 export default function TimelinePage() {
+  const { playSoundEffect } = useAmbientAudio();
   const params = useParams<{ id: string }>();
   const caseId = params?.id || 'VA-001';
 
@@ -127,9 +129,12 @@ setEvents(shuffleEvents(loaded));
 
   const handleVerify = async () => {
     setChecked(true);
+    if (isSolved && !checked) {
+      playSoundEffect('reveal');
+    }
     if (isSolved && !alreadyRewarded) {
       await saveProgress(caseId, { timeline_done: true });
-      await claimRewardOnce(`${caseId}:timeline:solved`, 1000, 50);
+      await claimRewardOnce(`${caseId}:timeline:solved`);
       setAlreadyRewarded(true);
     }
   };

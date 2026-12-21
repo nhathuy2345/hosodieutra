@@ -13,6 +13,13 @@ export interface PlayerProgress {
 }
 
 const PLAYER_KEY = 'hoso_player_id';
+const PENDING_REWARD_KEY_PREFIX = 'hoso_pending_rewards_';
+
+export function setCurrentPlayerId(id: string) {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(PLAYER_KEY, id);
+  }
+}
 
 /** Lấy hoặc tạo mã người chơi ẩn danh lưu trong localStorage */
 export function getOrCreatePlayerId(): string {
@@ -242,19 +249,25 @@ export async function loadProfile(): Promise<PlayerProfile> {
 
 /** Cập nhật năng lượng / sao / tiền */
 export async function updateProfile(
-  patch: Partial<Omit<PlayerProfile, 'id'>>
+  patch: Partial<Pick<PlayerProfile, 'display_name' | 'active_case_id' | 'energy'>>
 ): Promise<PlayerProfile> {
   const current = await loadProfile();
   const merged: PlayerProfile = { ...current, ...patch };
-  const info = getLevelInfo(merged.stars ?? 0);
-  merged.level = info.level;
-  merged.rank = info.rank;
 
   localStorage.setItem(`profile_${merged.id}`, JSON.stringify(merged));
 
-  await supabase
+  const { error } = await supabase
     .from('player_profiles')
-    .upsert({ ...merged, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', merged.id);
+
+  if (error) {
+    console.error('Lỗi cập nhật hồ sơ người chơi:', error.message);
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('player-profile-updated', { detail: merged }));
+  }
 
   return merged;
 }
@@ -268,58 +281,185 @@ export interface ClaimRewardResult {
   rank?: string;
 }
 
-/**
- * Nhận thưởng 1 lần duy nhất cho tài khoản (chống reload / spam / bug DB-level)
- */
-export async function claimRewardOnce(
-  claimKey: string,
-  coins: number = 0,
-  stars: number = 0
-): Promise<ClaimRewardResult> {
-  const playerId = getOrCreatePlayerId();
+export type PlayerWalletAction = 'game_reward' | 'daily' | 'mail_gift' | 'buy_energy';
 
-  const { data, error } = await supabase.rpc('claim_reward_once', {
-    p_player_id: playerId,
-    p_claim_key: claimKey,
-    p_coins: coins,
-    p_stars: stars,
+export interface PlayerWalletResult extends ClaimRewardResult {
+  playerId: string;
+  energy: number;
+  max_energy: number;
+}
+
+export class PlayerWalletActionError extends Error {
+  constructor(
+    message: string,
+    readonly code: string
+  ) {
+    super(message);
+    this.name = 'PlayerWalletActionError';
+  }
+}
+
+export async function performPlayerWalletAction(
+  action: PlayerWalletAction,
+  options: { claimKey?: string } = {}
+): Promise<PlayerWalletResult> {
+  const requestId = action === 'buy_energy' ? crypto.randomUUID() : undefined;
+  const response = await fetch('/api/player/wallet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({
+      action,
+      claimKey: options.claimKey,
+      requestId,
+    }),
   });
 
-  if (error || !data) {
-    console.error('Lỗi claim_reward_once:', error?.message);
-    return { claimed: false, already_claimed: false, coins: 0, stars: 0 };
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok) {
+    const code = typeof data.code === 'string' ? data.code : 'WALLET_ERROR';
+    const message =
+      typeof data.error === 'string' ? data.error : 'Không thể cập nhật phần thưởng.';
+
+    if (code === 'LOGIN_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('player-auth-required'));
+    }
+
+    throw new PlayerWalletActionError(message, code);
   }
 
-  const result = data as ClaimRewardResult;
+  if (
+    typeof data.playerId !== 'string' ||
+    typeof data.coins !== 'number' ||
+    typeof data.stars !== 'number' ||
+    typeof data.energy !== 'number' ||
+    typeof data.max_energy !== 'number' ||
+    typeof data.claimed !== 'boolean' ||
+    typeof data.already_claimed !== 'boolean'
+  ) {
+    throw new Error('Dữ liệu ví nhận về không hợp lệ.');
+  }
 
-  // Đồng bộ lại level & rank lên Supabase và localStorage khi cộng thưởng thành công
-  if (result.claimed) {
-    const info = getLevelInfo(result.stars);
-    result.level = info.level;
-    result.rank = info.rank;
+  setCurrentPlayerId(data.playerId);
+  const current = await loadProfile();
+  const info = getLevelInfo(data.stars);
+  const updated: PlayerProfile = {
+    ...current,
+    id: data.playerId,
+    coins: data.coins,
+    stars: data.stars,
+    energy: data.energy,
+    max_energy: data.max_energy,
+    level: info.level,
+    rank: info.rank,
+  };
+  localStorage.setItem(`profile_${data.playerId}`, JSON.stringify(updated));
+  window.dispatchEvent(new CustomEvent('player-profile-updated', { detail: updated }));
 
-    await supabase
-      .from('player_profiles')
-      .update({
-        level: info.level,
-        rank: info.rank,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', playerId);
+  return {
+    claimed: data.claimed,
+    already_claimed: data.already_claimed,
+    coins: data.coins,
+    stars: data.stars,
+    energy: data.energy,
+    max_energy: data.max_energy,
+    level: info.level,
+    rank: info.rank,
+    playerId: data.playerId,
+  };
+}
 
-    if (typeof window !== 'undefined') {
-      const localKey = `profile_${playerId}`;
-      const saved = localStorage.getItem(localKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as PlayerProfile;
-        parsed.coins = result.coins;
-        parsed.stars = result.stars;
-        parsed.level = info.level;
-        parsed.rank = info.rank;
-        localStorage.setItem(localKey, JSON.stringify(parsed));
+function getPendingRewardStorageKey(playerId: string) {
+  return `${PENDING_REWARD_KEY_PREFIX}${playerId}`;
+}
+
+function queuePendingRewardClaim(playerId: string, claimKey: string) {
+  if (typeof window === 'undefined') return;
+
+  const storageKey = getPendingRewardStorageKey(playerId);
+  const saved = localStorage.getItem(storageKey);
+  let claims: string[] = [];
+
+  if (saved) {
+    try {
+      const parsed: unknown = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        claims = parsed.filter((value): value is string => typeof value === 'string');
       }
+    } catch (error) {
+      console.error('Không thể đọc danh sách phần thưởng đang chờ:', error);
     }
   }
 
-  return result;
+  if (!claims.includes(claimKey)) {
+    localStorage.setItem(storageKey, JSON.stringify([...claims, claimKey]));
+  }
+}
+
+export async function retryPendingRewardClaims(playerId: string): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  const storageKey = getPendingRewardStorageKey(playerId);
+  const saved = localStorage.getItem(storageKey);
+  if (!saved) return;
+
+  let claims: unknown;
+  try {
+    claims = JSON.parse(saved);
+  } catch (error) {
+    console.error('Không thể đọc danh sách phần thưởng đang chờ:', error);
+    return;
+  }
+
+  if (!Array.isArray(claims)) {
+    console.error('Danh sách phần thưởng đang chờ không hợp lệ.');
+    return;
+  }
+
+  const remaining: string[] = [];
+  for (let index = 0; index < claims.length; index += 1) {
+    const claimKey = claims[index];
+    if (typeof claimKey !== 'string') continue;
+
+    try {
+      await performPlayerWalletAction('game_reward', { claimKey });
+    } catch (error) {
+      if (error instanceof PlayerWalletActionError && error.code === 'CLAIM_NOT_EARNED') {
+        continue;
+      }
+      remaining.push(claimKey);
+      if (error instanceof PlayerWalletActionError && error.code === 'LOGIN_REQUIRED') {
+        remaining.push(
+          ...claims.slice(index + 1).filter((value): value is string => typeof value === 'string')
+        );
+        break;
+      }
+      console.error('Không thể nhận phần thưởng đang chờ:', error);
+    }
+  }
+
+  if (remaining.length) {
+    localStorage.setItem(storageKey, JSON.stringify(remaining));
+  } else {
+    localStorage.removeItem(storageKey);
+  }
+}
+
+/**
+ * Nhận thưởng 1 lần duy nhất cho tài khoản (chống reload / spam / bug DB-level)
+ */
+export async function claimRewardOnce(claimKey: string): Promise<void> {
+  try {
+    await performPlayerWalletAction('game_reward', { claimKey });
+  } catch (error) {
+    if (error instanceof PlayerWalletActionError && error.code === 'LOGIN_REQUIRED') {
+      queuePendingRewardClaim(getOrCreatePlayerId(), claimKey);
+      return;
+    }
+    if (error instanceof PlayerWalletActionError && error.code === 'CLAIM_NOT_EARNED') {
+      return;
+    }
+    queuePendingRewardClaim(getOrCreatePlayerId(), claimKey);
+    console.error('Lỗi nhận phần thưởng:', error);
+  }
 }

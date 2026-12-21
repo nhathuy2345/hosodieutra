@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useAmbientAudio } from '@/components/audio/AmbientAudio';
 import {
   Map,
   Network,
@@ -56,6 +57,7 @@ interface CaseLogSummary {
 }
 
 export default function HomePage() {
+  const { startMusic } = useAmbientAudio();
   const [cases, setCases] = useState<CaseItem[]>(FALLBACK_CASES);
   const [activeCaseId, setActiveCaseId] = useState<string>('VA-001');
   const [showNotebook, setShowNotebook] = useState(false);
@@ -208,32 +210,44 @@ export default function HomePage() {
   ];
 
   return (
-    <main className="relative min-h-screen w-full overflow-hidden bg-[#0b111a] text-slate-100 select-none">
+      <main className="relative min-h-screen w-full overflow-x-clip bg-[#080d15] text-slate-100 selection:bg-amber-400/30">
       {/* Ảnh nền văn phòng thám tử */}
       <div
-        className="absolute inset-0 scale-105 bg-cover bg-center bg-no-repeat"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 scale-105 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/images/home-bg.jpg')" }}
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/40 to-slate-950/85" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080d15]/75 via-[#080d15]/70 to-[#080d15]/95"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,_rgba(245,158,11,0.12),_transparent_55%)]"
+      />
 
-      <div className="relative z-10 flex min-h-screen flex-col justify-between p-4 md:p-6">
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1600px] flex-col gap-6 p-3 sm:p-5 lg:gap-7 lg:p-7">
         <TopBar />
 
-        <section className="mx-auto my-8 grid w-full max-w-6xl grid-cols-1 items-center gap-8 lg:grid-cols-12">
+        <section className="mx-auto my-2 grid w-full max-w-7xl flex-1 grid-cols-1 items-start gap-6 lg:my-5 lg:grid-cols-12 lg:items-stretch lg:gap-8">
           {/* Cột Trái: Tiêu đề & Thẻ vụ án hiện tại */}
-          <div className="space-y-6 lg:col-span-5">
-            <div>
-              <h1 className="text-4xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] md:text-5xl">
-                HỒ SƠ ĐIỀU TRA
+          <div className="space-y-5 lg:col-span-5">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.9)]" />
+                Trung tâm điều tra
+              </div>
+              <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] sm:text-4xl md:text-5xl">
+                HỒ SƠ <span className="text-amber-300">ĐIỀU TRA</span>
               </h1>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-300 md:text-sm">
-                Vụ án bóng đêm • Criminal Investigation
+              <p className="max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Lần theo chứng cứ, đối chiếu lời khai và tìm ra sự thật phía sau mỗi vụ án.
               </p>
             </div>
 
-            <GlassCard className="p-4">
-              <div className="flex gap-4">
-                <div className="h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-600 bg-slate-800">
+            <GlassCard className="overflow-hidden p-0">
+              <div className="flex gap-4 p-4 sm:p-5">
+                <div className="h-28 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-600/80 bg-slate-800 sm:h-32 sm:w-28">
                   <img
                     src={activeCase.cover_image_url || '/images/case-harbor.jpg'}
                     alt={activeCase.title}
@@ -243,19 +257,19 @@ export default function HomePage() {
                 <div className="flex flex-1 flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                        Vụ án hiện tại • {activeCase.id}
+                      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/80">
+                        Hồ sơ đang mở • {activeCase.id}
                       </div>
                       <button
                         type="button"
                         onClick={() => openNotebook('archive')}
-                        className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300 transition hover:bg-amber-500/25"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-2 py-1 text-[10px] font-bold uppercase text-amber-200 transition hover:bg-amber-500/20"
                       >
                         <FolderKanban className="h-3 w-3" />
-                        <span>Đổi ({cases.length})</span>
+                        <span>Hồ sơ ({cases.length})</span>
                       </button>
                     </div>
-                    <h2 className="mt-0.5 text-base font-bold uppercase leading-snug text-white">
+                    <h2 className="mt-1 text-base font-black uppercase leading-snug text-white sm:text-lg">
                       {activeCase.title}
                     </h2>
                   </div>
@@ -265,57 +279,72 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setShowBriefing(true)}
-                    className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-600 bg-slate-950/70 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400/70 hover:text-amber-300"
+                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-600/80 bg-slate-950/60 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400/70 hover:bg-amber-400/5 hover:text-amber-200"
                   >
                     <Briefcase className="h-3.5 w-3.5" />
                     Đọc hồ sơ & cách phá án
                   </button>
 
-                  <Link
-                    href={`/case/${activeCase.id}/scene`}
-                    className="mt-1 block w-full rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 py-1.5 text-center text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110"
-                  >
-                    Tiếp tục điều tra
-                  </Link>
                 </div>
               </div>
             </GlassCard>
           </div>
 
           {/* Cột Phải: Nút Bắt đầu & Lưới 6 chức năng */}
-          <div className="space-y-4 lg:col-span-7">
+          <div className="space-y-5 lg:col-span-7">
             <Link
               href={`/case/${activeCase.id}/scene`}
-              className="group relative flex items-center justify-center gap-4 overflow-hidden rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-500 px-8 py-6 text-slate-950 shadow-[0_0_30px_rgba(245,158,11,0.35)] transition hover:scale-[1.01]"
+              className="group relative flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-amber-300/35 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-slate-950/95 p-4 shadow-xl shadow-black/30 transition hover:border-amber-300/70 hover:shadow-amber-950/30 sm:gap-5 sm:p-6"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-900 bg-amber-200/60">
-                <Search className="h-7 w-7 text-slate-900" />
+              <span className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-gradient-to-b from-amber-300 to-amber-600" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/30 bg-amber-400/10 text-amber-200 transition group-hover:bg-amber-400/20 sm:h-14 sm:w-14">
+                <Search className="h-6 w-6 sm:h-7 sm:w-7" />
               </div>
-              <div className="text-left">
-                <div className="text-2xl font-black tracking-wide md:text-3xl">
-                  BẮT ĐẦU ĐIỀU TRA
+              <div className="min-w-0 flex-1 text-left">
+                <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/80">
+                  Hồ sơ đang mở
                 </div>
-                <div className="text-xs font-bold uppercase tracking-widest text-slate-800">
+                <div className="mt-1 text-lg font-black uppercase tracking-wide text-white sm:text-2xl">
+                  Vào hiện trường
+                </div>
+                <div className="mt-1 truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-xs">
                   {activeCase.subtitle || 'Chương 1: Khởi đầu điều tra'}
                 </div>
               </div>
+              <ArrowRight className="h-5 w-5 shrink-0 text-amber-300 transition group-hover:translate-x-1" />
             </Link>
 
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-[0.14em] text-white">
+                  Trạm điều tra
+                </h2>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Chọn một công cụ để tiếp tục phá án
+                </p>
+              </div>
+              <span className="hidden rounded-full border border-slate-700 bg-slate-900/70 px-2.5 py-1 text-[10px] font-bold text-slate-400 sm:inline-flex">
+                {quickMenus.length + 1} LỐI TẮT
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {quickMenus.map((item) => {
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.label}
                     href={item.href}
-                    className="group flex flex-col justify-between rounded-xl border border-slate-500/40 bg-slate-900/75 p-4 backdrop-blur-md transition hover:border-amber-400/70 hover:bg-slate-800/85"
+                    className="group flex min-h-32 flex-col justify-between rounded-xl border border-slate-700/80 bg-slate-950/75 p-3.5 shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-slate-900/90 sm:p-4"
                   >
-                    <Icon className="h-8 w-8 text-amber-400/90 transition group-hover:scale-110" />
-                    <div className="mt-4">
-                      <div className="text-xs font-bold tracking-wide text-slate-100 md:text-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200 transition group-hover:border-amber-400/40 group-hover:bg-amber-400/15">
+                      <Icon className="h-5 w-5 transition group-hover:scale-110" />
+                    </div>
+                    <div className="mt-5">
+                      <div className="text-[11px] font-bold tracking-wide text-slate-100 sm:text-xs">
                         {item.label}
                       </div>
-                      <div className="text-[10px] font-medium tracking-wider text-slate-400">
+                      <div className="mt-1 text-[9px] font-medium tracking-[0.14em] text-slate-500">
                         {item.sub}
                       </div>
                     </div>
@@ -327,14 +356,16 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => openNotebook('log')}
-                className="group flex flex-col justify-between rounded-xl border border-amber-500/40 bg-slate-900/75 p-4 text-left backdrop-blur-md transition hover:border-amber-400 hover:bg-slate-800/85"
+                className="group flex min-h-32 flex-col justify-between rounded-xl border border-amber-500/30 bg-slate-950/75 p-3.5 text-left shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/60 hover:bg-slate-900/90 sm:p-4"
               >
-                <BookOpen className="h-8 w-8 text-amber-400 transition group-hover:scale-110" />
-                <div className="mt-4">
-                  <div className="text-xs font-bold tracking-wide text-slate-100 md:text-sm">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200">
+                  <BookOpen className="h-5 w-5 transition group-hover:scale-110" />
+                </div>
+                <div className="mt-5">
+                  <div className="text-[11px] font-bold tracking-wide text-slate-100 sm:text-xs">
                     SỔ TAY ĐIỀU TRA
                   </div>
-                  <div className="text-[10px] font-medium tracking-wider text-amber-300/80">
+                  <div className="mt-1 text-[9px] font-medium tracking-[0.14em] text-amber-200/70">
                     CASE LOG & ARCHIVE
                   </div>
                 </div>
@@ -463,7 +494,10 @@ export default function HomePage() {
               </button>
               <Link
                 href={`/case/${activeCase.id}/scene`}
-                onClick={closeBriefing}
+                onClick={() => {
+                  startMusic();
+                  closeBriefing();
+                }}
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-amber-400"
               >
                 Bắt đầu điều tra

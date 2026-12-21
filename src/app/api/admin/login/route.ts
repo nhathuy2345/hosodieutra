@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createAdminSessionToken } from '@/lib/admin-auth';
 
 async function sha256(text: string): Promise<string> {
   const data = new TextEncoder().encode(text);
@@ -31,8 +32,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Tạo token ký từ secret + username
-  const token = await sha256(`${validUser}:${sessionSecret}`);
+  const token = await createAdminSessionToken(validUser, sessionSecret);
   const res = NextResponse.json({ ok: true });
 
   res.cookies.set('admin_session', token, {

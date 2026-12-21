@@ -1,1 +1,49 @@
 @import "tailwindcss";
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-parallax-layer {
+    transform: translate3d(0, var(--hero-parallax-y, 0), 0) scale(1.08);
+    will-change: transform;
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 1.5rem, 0);
+    transition:
+      opacity 650ms cubic-bezier(0.2, 0.65, 0.3, 1),
+      transform 650ms cubic-bezier(0.2, 0.65, 0.3, 1);
+    transition-delay: var(--scroll-reveal-delay, 0ms);
+    will-change: opacity, transform;
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal='hero-copy'] {
+    transform: translate3d(-2rem, 0, 0);
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal='hero-file'] {
+    transform: translate3d(2rem, 0, 0) scale(0.97);
+    transition-delay: 120ms;
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal][data-scroll-revealed='true'] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal='hero-file'][data-scroll-revealed='true'] {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal='hero-file'] .hero-case-image {
+    transform: scale(1.08);
+    transition: transform 1100ms cubic-bezier(0.2, 0.65, 0.3, 1);
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal='hero-file'][data-scroll-revealed='true'] .hero-case-image {
+    transform: scale(1);
+  }
+
+  .scroll-reveal-ready [data-scroll-reveal='hero-file'][data-scroll-revealed='true'] .group:hover .hero-case-image {
+    transform: scale(1.04);
+  }
+}

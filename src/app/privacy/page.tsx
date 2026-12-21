@@ -1,91 +1,97 @@
-'use client';
+import DocumentPageLayout, {
+  type DocumentSection,
+} from '@/components/layout/DocumentPageLayout';
 
-import React from 'react';
-import Link from 'next/link';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+const sections: DocumentSection[] = [
+  {
+    id: 'saved-information',
+    title: 'Trang ghi nhớ những gì?',
+    content: (
+      <>
+        <p>
+          Khi bạn chơi, game tạo một mã ngẫu nhiên để nhận ra hồ sơ của bạn. Game có thể lưu tên
+          hiển thị bạn chọn, điểm, năng lượng, cấp bậc và tiến độ trong từng vụ án — như manh mối
+          đã tìm, kết quả phân tích, các mối liên kết, câu hỏi đã dùng và dòng thời gian.
+        </p>
+        <p>
+          Bạn không cần tạo tài khoản hay nhập email, số điện thoại hoặc mật khẩu để chơi. Đừng
+          dùng tên thật hoặc ghi thông tin riêng tư vào tên hiển thị.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'why-save',
+    title: 'Dùng thông tin này vào việc gì?',
+    content: (
+      <>
+        <p>
+          Game dùng thông tin trên để nhớ tiến độ, hiện hồ sơ người chơi và giúp người vận hành
+          kiểm tra lỗi, cải thiện trò chơi.
+        </p>
+        <p>
+          Người vận hành có thể xem tên hiển thị và dữ liệu chơi để giữ cho game hoạt động. Trang
+          không yêu cầu thông tin thanh toán hay giấy tờ cá nhân.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'where-saved',
+    title: 'Thông tin được lưu ở đâu?',
+    content: (
+      <>
+        <p>
+          Một bản được lưu trong trình duyệt trên thiết bị của bạn. Tiến độ cũng có thể được gửi
+          lên dịch vụ lưu trữ trực tuyến Supabase để bạn tiếp tục chơi sau này.
+        </p>
+        <p>
+          Nếu mất kết nối, dữ liệu mới có thể chưa được gửi lên. Vì vậy, tiến độ trên thiết bị
+          khác hoặc sau khi xóa dữ liệu trình duyệt có thể không giống nhau.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'delete-information',
+    title: 'Nếu muốn xóa dữ liệu thì sao?',
+    content: (
+      <>
+        <p>
+          Bạn có thể xóa bản lưu trên thiết bị bằng cách xóa dữ liệu trang web trong trình duyệt.
+          Thao tác này cũng có thể xóa tiến độ chỉ được lưu trên thiết bị đó.
+        </p>
+        <p>
+          Bản đã gửi lên dịch vụ lưu trữ trực tuyến không tự mất khi bạn xóa dữ liệu trình duyệt.
+          Phiên bản hiện tại chưa có nút tự xóa hồ sơ đã đồng bộ.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'policy-updates',
+    title: 'Khi chính sách thay đổi',
+    content: (
+      <p>
+        Nếu cách lưu hoặc dùng thông tin thay đổi, chúng tôi sẽ sửa nội dung tại trang này và cập
+        nhật ngày ở đầu trang.
+      </p>
+    ),
+  },
+];
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-[#070b12] px-6 py-12 text-slate-100">
-      <div className="mx-auto max-w-3xl space-y-8">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-400 hover:text-amber-300"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Về trang chủ</span>
-          </Link>
-
-          <div className="mt-5 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-400">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black uppercase text-white">
-                Chính sách bảo mật
-              </h1>
-              <p className="text-xs text-slate-400">
-                Cập nhật lần cuối: 20/12/2026
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-6 text-sm leading-relaxed text-slate-300 md:p-8">
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-white">
-              1. Thông tin chúng tôi lưu trữ
-            </h2>
-            <p>
-              <strong>Hồ Sơ Điều Tra</strong> chỉ lưu trữ dữ liệu phục vụ trải nghiệm
-              chơi game, bao gồm: tiến độ phá án (vật chứng đã thu thập, mẫu pháp y đã quét,
-              liên kết dây đỏ, kết quả thẩm vấn, dòng thời gian), điểm thưởng và tên hiển thị
-              trong game (nếu có).
-            </p>
-            <p>
-              Chúng tôi không yêu cầu và không thu thập các thông tin cá nhân nhạy cảm như
-              số CCCD, tài khoản ngân hàng, mật khẩu cá nhân hay địa chỉ thực tế.
-            </p>
-          </section>
-
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-white">
-              2. Mục đích sử dụng dữ liệu
-            </h2>
-            <ul className="list-disc space-y-1.5 pl-5 text-slate-300">
-              <li>Đồng bộ và khôi phục tiến độ chơi của bạn giữa các lần truy cập.</li>
-              <li>Thống kê lượt chơi tổng thể để cải thiện nội dung vụ án và hiệu năng web.</li>
-              <li>Không bán, cho thuê hoặc chia sẻ dữ liệu người chơi cho bên thứ ba vì mục đích quảng cáo.</li>
-            </ul>
-          </section>
-
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-white">
-              3. Lưu trữ cục bộ (LocalStorage) &amp; Cơ sở dữ liệu
-            </h2>
-            <p>
-              Một phần tiến độ tạm thời được lưu trực tiếp trên trình duyệt của bạn thông qua{' '}
-              <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-amber-300">
-                localStorage
-              </code>{' '}
-              và đồng bộ với hệ thống cơ sở dữ liệu đám mây (Supabase). Bạn có thể xóa dữ liệu
-              cục bộ bất kỳ lúc nào bằng cách xóa bộ nhớ cache/dữ liệu trang web trên trình duyệt.
-            </p>
-          </section>
-
-          <section className="space-y-2">
-            <h2 className="text-base font-bold text-white">
-              4. Thay đổi chính sách
-            </h2>
-            <p>
-              Chính sách này có thể được cập nhật khi trò chơi bổ sung tính năng mới (ví dụ:
-              hệ thống tài khoản hoặc bảng xếp hạng). Mọi thay đổi sẽ được đăng tải trực tiếp
-              tại trang này.
-            </p>
-          </section>
-        </div>
-      </div>
-    </div>
+    <DocumentPageLayout
+      documentNumber="01"
+      title="Chính sách bảo mật"
+      introduction="Tài liệu này giải thích game ghi nhớ thông tin nào, dùng vào việc gì và bạn có thể xóa dữ liệu ra sao."
+      updatedAt="21/12/2026"
+      sections={sections}
+      relatedDocument={{
+        href: '/terms',
+        label: 'Đọc điều khoản sử dụng',
+      }}
+    />
   );
 }

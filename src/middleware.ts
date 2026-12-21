@@ -1,12 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-async function sha256(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+import { isAdminSessionValid } from '@/lib/admin-auth';
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -17,15 +10,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const cookieToken = req.cookies.get('admin_session')?.value;
-  const validUser = process.env.ADMIN_USERNAME;
-  const sessionSecret = process.env.ADMIN_SESSION_SECRET;
-
-  if (!cookieToken || !validUser || !sessionSecret) {
-    return NextResponse.redirect(new URL('/admin/login', req.url));
-  }
-
-  const expectedToken = await sha256(`${validUser}:${sessionSecret}`);
-  if (cookieToken !== expectedToken) {
+  if (!(await isAdminSessionValid(cookieToken))) {
     return NextResponse.redirect(new URL('/admin/login', req.url));
   }
 

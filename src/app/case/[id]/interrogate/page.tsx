@@ -269,7 +269,7 @@ export default function InterrogatePage() {
     if (nextStress >= 100) {
       setInterrogateCompleted(true);
       await saveProgress(caseId, { interrogate_done: true } as any);
-      await claimRewardOnce(`${caseId}:interrogate:confess`, 0, 20);
+      await claimRewardOnce(`${caseId}:interrogate:confess`);
       setTimeout(() => {
         router.push(`/case/${caseId}/timeline`);
       }, 1500);

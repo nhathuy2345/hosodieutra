@@ -1,8 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Zap, Check } from 'lucide-react';
-import { loadProfile, updateProfile } from '@/lib/progress';
+import {
+  X,
+  Zap,
+  Check,
+  ClipboardList,
+  Sparkles,
+  ShoppingBag,
+  UsersRound,
+  Trophy,
+} from 'lucide-react';
+import { performPlayerWalletAction, PlayerWalletActionError } from '@/lib/progress';
 
 type BottomModal = 'quests' | 'events' | 'shop' | 'guild' | 'achievements' | null;
 
@@ -17,55 +26,68 @@ export function BottomBar() {
   };
 
   const handleBuyEnergy = async () => {
-    const profile = await loadProfile();
-    if (profile.coins < 200) {
-      showToast('Không đủ 200 Xu!');
-      return;
+    try {
+      const result = await performPlayerWalletAction('buy_energy');
+      showToast(
+        result.already_claimed
+          ? 'Giao dịch này đã được xử lý.'
+          : 'Đã mua +30 Năng lượng!'
+      );
+    } catch (error) {
+      showToast(
+        error instanceof PlayerWalletActionError
+          ? error.message
+          : 'Không thể mua năng lượng lúc này.'
+      );
     }
-    await updateProfile({
-      coins: profile.coins - 200,
-      energy: Math.min(profile.max_energy, profile.energy + 30),
-    });
-    showToast('Đã mua +30 Năng lượng! (F5 để thấy trên TopBar)');
   };
 
   const handleClaimDaily = async () => {
     if (claimedDaily) return;
-    const profile = await loadProfile();
-    await updateProfile({
-      coins: profile.coins + 300,
-      stars: profile.stars + 20,
-    });
-    setClaimedDaily(true);
-    showToast('Đã nhận thưởng điểm danh: +300 Xu & +20 Sao!');
+    try {
+      const result = await performPlayerWalletAction('daily');
+      setClaimedDaily(true);
+      showToast(
+        result.already_claimed
+          ? 'Bạn đã nhận thưởng điểm danh hôm nay.'
+          : 'Đã nhận thưởng điểm danh: +300 Xu & +20 Sao!'
+      );
+    } catch (error) {
+      showToast(
+        error instanceof PlayerWalletActionError
+          ? error.message
+          : 'Không thể nhận thưởng điểm danh.'
+      );
+    }
   };
 
-  const navItems: { id: BottomModal; label: string }[] = [
-    { id: 'quests', label: 'NHIỆM VỤ HẰNG NGÀY' },
-    { id: 'events', label: 'SỰ KIỆN' },
-    { id: 'shop', label: 'CỬA HÀNG' },
-    { id: 'guild', label: 'HỘI THÁM TỬ' },
-    { id: 'achievements', label: 'THÀNH TỰU' },
+  const navItems: { id: BottomModal; label: string; icon: typeof ClipboardList }[] = [
+    { id: 'quests', label: 'Nhiệm vụ', icon: ClipboardList },
+    { id: 'events', label: 'Sự kiện', icon: Sparkles },
+    { id: 'shop', label: 'Cửa hàng', icon: ShoppingBag },
+    { id: 'guild', label: 'Hội thám tử', icon: UsersRound },
+    { id: 'achievements', label: 'Thành tựu', icon: Trophy },
   ];
 
   return (
     <>
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700/40 bg-slate-950/70 px-6 py-2.5 pl-16 text-[11px] font-bold tracking-wider text-slate-300 backdrop-blur-md">
-        <nav className="flex flex-wrap items-center gap-4">
+      <footer className="mx-auto flex w-full max-w-7xl flex-col gap-3 rounded-2xl border border-slate-700/70 bg-slate-950/75 p-3 text-slate-300 shadow-xl shadow-black/20 backdrop-blur-xl md:flex-row md:items-center md:justify-between md:p-4">
+        <nav aria-label="Tiện ích thám tử" className="flex flex-wrap items-center gap-2">
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setModal(item.id)}
-              className="uppercase transition hover:text-amber-300"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700/70 bg-slate-900/70 px-3 py-2 text-[10px] font-bold transition hover:border-amber-400/50 hover:bg-amber-400/10 hover:text-amber-200"
             >
-              {item.label}
+              <item.icon className="h-3.5 w-3.5 text-amber-300" />
+              <span>{item.label}</span>
             </button>
           ))}
         </nav>
 
-        <div className="hidden text-[10px] font-medium text-slate-400 md:block">
-          Manh mối mới được cập nhật tại Phố Cổ • Tin tức: Sự kiện mùa giải mới
+        <div className="text-[10px] font-medium text-slate-400">
+          Hồ sơ được lưu tự động • Chúc thám tử phá án thành công
         </div>
       </footer>
 

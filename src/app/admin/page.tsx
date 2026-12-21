@@ -16,7 +16,6 @@ import {
 import { supabase } from '@/lib/supabase';
 import { CaseItem, CaseStatus } from '@/lib/types';
 import { getStatusBadge } from '@/lib/game-helpers';
-import { BackButton } from '@/components/ui/BackButton';
 import { GlassCard } from '@/components/ui/GlassCard';
 
 const FALLBACK_CASES: CaseItem[] = [
@@ -114,40 +113,16 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen bg-[#0b111a] p-4 text-slate-100 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-4">
-            <BackButton href="/" label="Về Game" />
-            <div>
-              <h1 className="text-2xl font-black uppercase tracking-wide text-white">
-                Quản lý vụ án / Admin CMS
-              </h1>
-              <p className="text-xs text-slate-400">
-                Tạo, chỉnh sửa, kiểm thử và phát hành các vụ án trực tiếp lên Supabase
-              </p>
-            </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-wide text-white">
+              Quản lý vụ án
+            </h1>
+            <p className="mt-1 text-xs text-slate-400">
+              Tạo, chỉnh sửa, kiểm thử và phát hành các vụ án trên Supabase.
+            </p>
           </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/admin/system"
-              className="rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/25"
-            >
-              Dữ liệu hệ thống
-            </Link>
-
-            <Link
-              href="/admin/ai-import"
-              className="rounded-xl border border-purple-500/40 bg-purple-500/15 px-4 py-2.5 text-xs font-bold text-purple-300 transition hover:bg-purple-500/25"
-            >
-              Nhập bằng AI
-            </Link>
-
-            <Link
-              href="/admin/stats"
-              className="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-bold text-cyan-300 transition hover:bg-cyan-500/25"
-            >
-              Thống kê
-            </Link>
-
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => setShowModal(true)}
@@ -157,7 +132,6 @@ export default function AdminDashboardPage() {
               <span>Tạo vụ án mới</span>
             </button>
           </div>
-
         </header>
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">

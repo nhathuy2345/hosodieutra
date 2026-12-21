@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import { AmbientAudioProvider } from '@/components/audio/AmbientAudio';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin', 'vietnamese'] });
@@ -17,7 +18,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body className={`${inter.className} bg-[#0b111a] text-slate-100 antialiased`}>
-        {children}
+        <AmbientAudioProvider>{children}</AmbientAudioProvider>
       </body>
     </html>
   );
