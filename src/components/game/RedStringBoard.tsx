@@ -1,14 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FileSearch, Skull, UserX } from 'lucide-react';
 
 export interface BoardNode {
   id: string;
   label: string;
   sublabel?: string;
-  x: number; // Tọa độ % X trên bảng (0 - 100)
-  y: number; // Tọa độ % Y trên bảng (0 - 100)
   type?: 'victim' | 'suspect' | 'clue';
   image?: string;
 }
@@ -52,18 +50,43 @@ export function RedStringBoard({
   selectedNodeId,
   onSelectNode,
 }: RedStringBoardProps) {
-  const getNode = (id: string) => nodes.find((n) => n.id === id);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setContainerWidth(entry.contentRect.width);
+    });
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, []);
+
+  const columns = containerWidth > 0 && containerWidth < 760 ? 2 : 4;
+  const rows = Math.max(1, Math.ceil(nodes.length / columns));
+  const boardHeight = Math.max(560, rows * 230 + 40);
+  const positionedNodes = nodes.map((node, index) => ({
+    ...node,
+    x: (((index % columns) + 0.5) / columns) * 100,
+    y: ((Math.floor(index / columns) + 0.5) / rows) * 100,
+  }));
+  const getNode = (id: string) => positionedNodes.find((n) => n.id === id);
 
   return (
-    <div
-      className="relative h-[560px] w-full overflow-hidden rounded-2xl border-[10px] border-[#2a1c12] bg-[#3a2517] shadow-[inset_0_0_90px_rgba(0,0,0,0.85),0_20px_50px_rgba(0,0,0,0.6)]"
-      style={{
-        backgroundImage:
-          "radial-gradient(circle at 50% 45%, rgba(255,214,153,0.14) 0%, rgba(18,11,7,0.82) 100%), url('/images/corkboard-bg.jpg')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    >
+    <div ref={containerRef} className="w-full overflow-hidden rounded-2xl">
+      <div
+        className="relative w-full overflow-hidden rounded-2xl border-[10px] border-[#2a1c12] bg-[#3a2517] shadow-[inset_0_0_90px_rgba(0,0,0,0.85),0_20px_50px_rgba(0,0,0,0.6)]"
+        style={{
+          height: `${boardHeight}px`,
+          backgroundImage:
+            "radial-gradient(circle at 50% 45%, rgba(255,214,153,0.14) 0%, rgba(18,11,7,0.82) 100%), url('/images/corkboard-bg.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
       {/* Lớp SVG vẽ sợi chỉ đỏ cong + bóng đổ */}
       <svg
         className="pointer-events-none absolute inset-0 z-10 h-full w-full"
@@ -126,7 +149,7 @@ export function RedStringBoard({
       })}
 
       {/* Các thẻ Polaroid ghim trên bảng */}
-      {nodes.map((node, idx) => {
+      {positionedNodes.map((node, idx) => {
         const isSelected = selectedNodeId === node.id;
         const meta = TYPE_META[node.type || 'clue'];
         const Icon = meta.icon;
@@ -185,6 +208,7 @@ export function RedStringBoard({
           </button>
         );
       })}
+      </div>
     </div>
   );
 }

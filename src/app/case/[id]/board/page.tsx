@@ -25,8 +25,6 @@ const FALLBACK_NODES: BoardNode[] = [
     id: 'victim_le_minh',
     label: 'Nạn nhân: Lê Minh',
     sublabel: '42 tuổi • Quản lý kho',
-    x: 18,
-    y: 26,
     type: 'victim',
     image: '/images/suspects/le-minh.jpg',
   },
@@ -34,8 +32,6 @@ const FALLBACK_NODES: BoardNode[] = [
     id: 'clue_watch',
     label: 'Đồng hồ bỏ túi vỡ',
     sublabel: 'Thời gian chết: 23:15',
-    x: 50,
-    y: 22,
     type: 'clue',
     image: '/images/clues/watch.jpg',
   },
@@ -43,8 +39,6 @@ const FALLBACK_NODES: BoardNode[] = [
     id: 'suspect_tran_hung',
     label: 'Nghi phạm: Trần Hùng',
     sublabel: 'Kho trưởng • Nợ nần',
-    x: 82,
-    y: 26,
     type: 'suspect',
     image: '/images/suspects/tran-hung.jpg',
   },
@@ -52,8 +46,6 @@ const FALLBACK_NODES: BoardNode[] = [
     id: 'clue_mud_print',
     label: 'Vết giày bùn',
     sublabel: 'Cỡ 42 tại hiện trường',
-    x: 30,
-    y: 72,
     type: 'clue',
     image: '/images/clues/mud-print.jpg',
   },
@@ -61,8 +53,6 @@ const FALLBACK_NODES: BoardNode[] = [
     id: 'clue_shoes',
     label: 'Giày của Trần Hùng',
     sublabel: 'Có dính bùn bến cảng',
-    x: 70,
-    y: 72,
     type: 'clue',
     image: '/images/clues/shoes.jpg',
   },
@@ -92,26 +82,16 @@ const FALLBACK_VALID_LINKS: ClueLinkItem[] = [
   },
 ];
 
-// Tự động chia tọa độ (x, y) đẹp trên bảng bần cho số lượng node bất kỳ
-const NODE_POSITIONS = [
-  { x: 18, y: 26 },
-  { x: 50, y: 22 },
-  { x: 82, y: 26 },
-  { x: 30, y: 72 },
-  { x: 70, y: 72 },
-  { x: 50, y: 50 },
-  { x: 15, y: 65 },
-  { x: 85, y: 65 },
-];
-
 export default function EvidenceBoardPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const caseId = params?.id || 'VA-001';
 
-  const [nodes, setNodes] = useState<BoardNode[]>(FALLBACK_NODES);
-  const [validLinks, setValidLinks] = useState<ClueLinkItem[]>(FALLBACK_VALID_LINKS);
+  const [nodes, setNodes] = useState<BoardNode[]>([]);
+  const [validLinks, setValidLinks] = useState<ClueLinkItem[]>([]);
   const [connections, setConnections] = useState<BoardConnection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingLink, setPendingLink] = useState<{
     from: string;
@@ -128,47 +108,65 @@ export default function EvidenceBoardPage() {
 
   useEffect(() => {
     async function initBoard() {
-      const [{ data: linkData }, { data: clueData }, { data: suspectData }, p] =
-        await Promise.all([
+      setLoading(true);
+      setLoadError('');
+
+      const [
+        { data: linkData, error: linkError },
+        { data: clueData, error: clueError },
+        { data: suspectData, error: suspectError },
+        p,
+      ] = await Promise.all([
           supabase.from('clue_links').select('*').eq('case_id', caseId),
           supabase.from('clues').select('*').eq('case_id', caseId),
           supabase.from('suspects').select('*').eq('case_id', caseId),
           loadProgress(caseId),
         ]);
 
+      const queryError = linkError || clueError || suspectError;
+      if (queryError) {
+        setLoadError(`Không tải được dữ liệu bảng manh mối: ${queryError.message}`);
+        setLoading(false);
+        return;
+      }
+
       const activeLinks =
-        linkData && linkData.length > 0 ? linkData : FALLBACK_VALID_LINKS;
+        linkData && linkData.length > 0
+          ? linkData
+          : caseId === 'VA-001'
+            ? FALLBACK_VALID_LINKS
+            : [];
       setValidLinks(activeLinks);
 
       // Dựng danh sách node động từ suspects + clues của Supabase
       const builtNodes: BoardNode[] = [];
       (suspectData || []).forEach((s: any, idx: number) => {
-        const pos = NODE_POSITIONS[builtNodes.length % NODE_POSITIONS.length];
         builtNodes.push({
           id: s.id,
           label: s.name || `Nghi phạm ${idx + 1}`,
           sublabel: s.role || s.motive || 'Nghi phạm',
-          x: pos.x,
-          y: pos.y,
           type: 'suspect',
-          image: s.avatar_url || '/images/suspects/tran-hung.jpg',
+          image: s.avatar_url || undefined,
         });
       });
 
       (clueData || []).forEach((c: any) => {
-        const pos = NODE_POSITIONS[builtNodes.length % NODE_POSITIONS.length];
         builtNodes.push({
           id: c.id,
           label: c.name || 'Chứng cứ',
           sublabel: c.description?.slice(0, 32) || 'Vật chứng thu thập',
-          x: pos.x,
-          y: pos.y,
           type: 'clue',
-          image: c.image_url || '/images/clues/watch.jpg',
+          image: c.image_url || undefined,
         });
       });
 
-      setNodes(builtNodes.length > 0 ? builtNodes : FALLBACK_NODES);
+      setNodes(
+        builtNodes.length > 0
+          ? builtNodes
+          : caseId === 'VA-001'
+            ? FALLBACK_NODES
+            : []
+      );
 
       if (p.board_links && p.board_links.length > 0) {
         const mapped = p.board_links.map((l) => {
@@ -180,6 +178,7 @@ export default function EvidenceBoardPage() {
           setBoardCompleted(true);
         }
       }
+      setLoading(false);
     }
 
     initBoard();
@@ -299,6 +298,22 @@ export default function EvidenceBoardPage() {
 
     await saveProgress(caseId, { board_links: [], board_done: false } as any);
   };
+
+  if (loading) {
+    return (
+      <div className="py-12 text-center text-sm text-slate-400">
+        Đang tải manh mối của vụ án {caseId}...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <GlassCard className="border-rose-500/40 p-5 text-sm text-rose-300">
+        <span role="alert">{loadError}</span>
+      </GlassCard>
+    );
+  }
 
   return (
     <div className="space-y-4">
