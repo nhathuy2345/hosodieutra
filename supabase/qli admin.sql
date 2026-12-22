@@ -219,13 +219,36 @@ BEGIN
     END IF;
   ELSIF p_action = 'daily' THEN
     v_claim_key := 'daily:' ||
-      TO_CHAR((NOW() AT TIME ZONE 'UTC')::DATE, 'YYYY-MM-DD');
+      TO_CHAR((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::DATE, 'YYYY-MM-DD');
     v_coins_delta := 300;
     v_stars_delta := 20;
   ELSIF p_action = 'mail_gift' THEN
     v_claim_key := 'mail_gift:v1';
     v_coins_delta := 500;
     v_energy_delta := 20;
+
+    SELECT EXISTS (
+      SELECT 1
+      FROM public.reward_claims
+      WHERE player_id = p_player_id
+        AND claim_key = v_claim_key
+    )
+    INTO v_claimed;
+
+    IF v_claimed THEN
+      RETURN JSONB_BUILD_OBJECT(
+        'claimed', FALSE,
+        'already_claimed', TRUE,
+        'coins', COALESCE(v_coins, 0),
+        'stars', COALESCE(v_stars, 0),
+        'energy', COALESCE(v_energy, 0),
+        'max_energy', COALESCE(v_max_energy, 120)
+      );
+    END IF;
+
+    IF COALESCE(v_stars, 0) >= 100 THEN
+      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'MAIL_GIFT_EXPIRED';
+    END IF;
   ELSIF p_action = 'buy_energy' THEN
     IF p_claim_key IS NULL
        OR p_claim_key !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN

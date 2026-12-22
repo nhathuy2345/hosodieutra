@@ -106,6 +106,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (action === 'mail_gift') {
+    const { data: profile, error: profileError } = await database
+      .from('player_profiles')
+      .select('stars')
+      .eq('id', session.playerId)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error('Không thể xác minh cấp độ người chơi:', profileError.message);
+      return NextResponse.json(
+        { error: 'Không thể xác minh cấp độ người chơi.' },
+        { status: 502 }
+      );
+    }
+
+    if (profile && typeof profile.stars === 'number' && profile.stars >= 100) {
+      return NextResponse.json(
+        { code: 'MAIL_GIFT_EXPIRED', error: 'Quà tân thủ đã khóa sau khi vượt qua Lv. 1.' },
+        { status: 409 }
+      );
+    }
+  }
+
   const { data, error } = await database.rpc('apply_player_wallet_action', {
     p_player_id: session.playerId,
     p_action: action,
@@ -117,6 +140,12 @@ export async function POST(request: NextRequest) {
     if (message.includes('CLAIM_NOT_EARNED')) {
       return NextResponse.json(
         { code: 'CLAIM_NOT_EARNED', error: 'Chưa đủ điều kiện nhận phần thưởng này.' },
+        { status: 409 }
+      );
+    }
+    if (message.includes('MAIL_GIFT_EXPIRED')) {
+      return NextResponse.json(
+        { code: 'MAIL_GIFT_EXPIRED', error: 'Quà tân thủ đã khóa sau khi vượt qua Lv. 1.' },
         { status: 409 }
       );
     }

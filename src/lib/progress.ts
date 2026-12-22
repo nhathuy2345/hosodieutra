@@ -146,34 +146,50 @@ export async function saveProgress(
 export interface LevelInfo {
   level: number;
   rank: string;
-  currentXp: number;       // XP hiện có trong cấp hiện tại
-  nextLevelXp: number;     // XP cần để lên cấp tiếp theo
+  currentXp: number;       // XP đã tích lũy trong cấp hiện tại
+  nextLevelXp: number;     // Tổng XP cần để hoàn thành cấp hiện tại
   progressPercent: number; // % thanh kinh nghiệm (0 - 100)
 }
 
 /**
  * Tính Level, Rank và thanh tiến độ từ tổng điểm kinh nghiệm (stars)
- * Mặc định: cứ 100 XP (stars) lên 1 cấp
  */
 export function getLevelInfo(totalStars: number): LevelInfo {
-  const safeXp = Math.max(0, totalStars || 0);
-  const xpPerLevel = 100;
-  const level = Math.floor(safeXp / xpPerLevel) + 1;
-  const currentXp = safeXp % xpPerLevel;
-  const progressPercent = Math.min(100, Math.round((currentXp / xpPerLevel) * 100));
+  const safeXp = Math.max(0, Math.floor(Number.isFinite(totalStars) ? totalStars : 0));
+  const ranks = [
+    { level: 1, minXp: 0, rank: 'Thực Tập Sinh' },
+    { level: 2, minXp: 100, rank: 'Điều Tra Viên Tập Sự' },
+    { level: 3, minXp: 250, rank: 'Điều Tra Viên' },
+    { level: 4, minXp: 450, rank: 'Thám Tử Tư' },
+    { level: 5, minXp: 700, rank: 'Chuyên Viên Phân Tích' },
+    { level: 6, minXp: 1000, rank: 'Trưởng Nhóm Điều Tra' },
+    { level: 7, minXp: 1400, rank: 'Thanh Tra Cao Cấp' },
+    { level: 8, minXp: 1900, rank: 'Bậc Thầy Suy Luận' },
+    { level: 9, minXp: 2500, rank: 'Thám Tử Huyền Thoại' },
+    { level: 10, minXp: 3200, rank: 'Cục Trưởng Điều Tra' },
+  ];
 
-  let rank = 'Thanh tra tập sự';
-  if (level >= 15) rank = 'Huyền thoại Phá án';
-  else if (level >= 10) rank = 'Trưởng ban Điều tra';
-  else if (level >= 7) rank = 'Thám tử Kỳ cựu';
-  else if (level >= 4) rank = 'Điều tra viên Chính';
-  else if (level >= 2) rank = 'Điều tra viên';
+  let rankIndex = 0;
+  for (let index = ranks.length - 1; index >= 0; index -= 1) {
+    if (safeXp >= ranks[index].minXp) {
+      rankIndex = index;
+      break;
+    }
+  }
+
+  const currentRank = ranks[rankIndex];
+  const nextRank = ranks[rankIndex + 1];
+  const currentXp = safeXp - currentRank.minXp;
+  const nextLevelXp = nextRank ? nextRank.minXp - currentRank.minXp : 0;
+  const progressPercent = nextRank
+    ? Math.min(100, Math.round((currentXp / nextLevelXp) * 100))
+    : 100;
 
   return {
-    level,
-    rank,
+    level: currentRank.level,
+    rank: currentRank.rank,
     currentXp,
-    nextLevelXp: xpPerLevel,
+    nextLevelXp,
     progressPercent,
   };
 }
@@ -192,7 +208,7 @@ export interface PlayerProfile {
 
 const DEFAULT_PROFILE: Omit<PlayerProfile, 'id'> = {
   display_name: 'Thám tử Trần Vũ',
-  rank: 'Thanh tra tập sự',
+  rank: 'Thực Tập Sinh',
   level: 1,
   energy: 120,
   max_energy: 120,

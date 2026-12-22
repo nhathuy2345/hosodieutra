@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Zap,
@@ -19,6 +19,25 @@ export function BottomBar() {
   const [modal, setModal] = useState<BottomModal>(null);
   const [msg, setMsg] = useState('');
   const [claimedDaily, setClaimedDaily] = useState(false);
+
+  const getDailyClaimDate = () =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+  useEffect(() => {
+    const syncDailyClaim = () => {
+      const dateKey = getDailyClaimDate();
+      setClaimedDaily(localStorage.getItem('daily_claim_date') === dateKey);
+    };
+
+    syncDailyClaim();
+    const timer = window.setInterval(syncDailyClaim, 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const showToast = (text: string) => {
     setMsg(text);
@@ -46,6 +65,7 @@ export function BottomBar() {
     if (claimedDaily) return;
     try {
       const result = await performPlayerWalletAction('daily');
+      localStorage.setItem('daily_claim_date', getDailyClaimDate());
       setClaimedDaily(true);
       showToast(
         result.already_claimed

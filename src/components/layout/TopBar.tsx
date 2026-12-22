@@ -33,7 +33,7 @@ export function TopBar() {
   const [profile, setProfile] = useState<PlayerProfile>({
     id: 'guest-local',
     display_name: 'Thám tử Trần Vũ',
-    rank: 'Thanh tra tập sự',
+    rank: 'Thực Tập Sinh',
     level: 1,
     energy: 120,
     max_energy: 120,
@@ -118,6 +118,7 @@ export function TopBar() {
   }, [modal]);
 
   const levelInfo = getLevelInfo(profile.stars);
+  const canClaimMailGift = levelInfo.level === 1;
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +179,10 @@ export function TopBar() {
 
   const handleClaimMailGift = async () => {
     if (claimedMail) return;
+    if (!canClaimMailGift) {
+      setMailError('Quà tân thủ chỉ được nhận khi đang ở Lv. 1 - Thực Tập Sinh.');
+      return;
+    }
     setMailError(null);
     try {
       const result = await performPlayerWalletAction('mail_gift');
@@ -215,7 +220,9 @@ export function TopBar() {
                 />
               </div>
               <span className="text-[10px] font-semibold text-slate-400">
-                {levelInfo.currentXp}/{levelInfo.nextLevelXp} XP
+                {levelInfo.level === 10
+                  ? 'MAX'
+                  : `${levelInfo.currentXp}/${levelInfo.nextLevelXp} XP`}
               </span>
             </div>
           </div>
@@ -253,7 +260,7 @@ export function TopBar() {
               className="relative rounded-lg p-1.5 transition hover:bg-slate-800 hover:text-amber-300"
             >
               <Mail className="h-4 w-4" />
-              {!claimedMail && (
+              {!claimedMail && canClaimMailGift && (
                 <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500" />
               )}
             </button>
@@ -452,6 +459,11 @@ export function TopBar() {
                   <p className="mt-1 text-slate-400">
                     Hội đồng điều tra gửi tặng bạn 500 Xu và +20 Năng lượng để bắt đầu vụ án VA-001.
                   </p>
+                  {!canClaimMailGift && !claimedMail && (
+                    <p className="mt-2 text-amber-300">
+                      Quà tân thủ đã khóa. Chỉ người chơi Lv. 1 - Thực Tập Sinh mới có thể nhận.
+                    </p>
+                  )}
                   {mailError && (
                     <p role="alert" className="mt-2 text-rose-300">
                       {mailError}
@@ -459,7 +471,7 @@ export function TopBar() {
                   )}
                   <button
                     type="button"
-                    disabled={claimedMail}
+                    disabled={claimedMail || !canClaimMailGift}
                     onClick={handleClaimMailGift}
                     className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 py-2 font-black uppercase text-slate-950 hover:bg-amber-400 disabled:bg-emerald-700 disabled:text-white"
                   >
@@ -467,6 +479,8 @@ export function TopBar() {
                       <>
                         <Check className="h-4 w-4" /> Đã nhận quà
                       </>
+                    ) : !canClaimMailGift ? (
+                      'Quà tân thủ đã khóa'
                     ) : (
                       'Nhận +500 Xu & +20 Năng lượng'
                     )}
@@ -508,10 +522,14 @@ export function TopBar() {
                   </div>
                   <div className="mt-1 flex justify-between text-[11px] text-slate-400">
                     <span>
-                      {levelInfo.currentXp} / {levelInfo.nextLevelXp} XP
+                      {levelInfo.level === 10
+                        ? `${profile.stars} XP`
+                        : `${levelInfo.currentXp} / ${levelInfo.nextLevelXp} XP`}
                     </span>
                     <span>
-                      Còn {levelInfo.nextLevelXp - levelInfo.currentXp} XP để lên cấp
+                      {levelInfo.level === 10
+                        ? 'Đã đạt cấp tối đa'
+                        : `Còn ${levelInfo.nextLevelXp - levelInfo.currentXp} XP để lên cấp`}
                     </span>
                   </div>
                 </div>
@@ -522,27 +540,43 @@ export function TopBar() {
                   </div>
                   <div className="flex justify-between">
                     <span>Lvl 1</span>
-                    <span>Thanh tra tập sự</span>
+                    <span>Thực Tập Sinh</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Lvl 2 - 3</span>
-                    <span>Điều tra viên</span>
+                    <span>Lvl 2</span>
+                    <span>Điều Tra Viên Tập Sự</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Lvl 4 - 6</span>
-                    <span>Điều tra viên Chính</span>
+                    <span>Lvl 3</span>
+                    <span>Điều Tra Viên</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Lvl 7 - 9</span>
-                    <span>Thám tử Kỳ cựu</span>
+                    <span>Lvl 4</span>
+                    <span>Thám Tử Tư</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Lvl 10 - 14</span>
-                    <span>Trưởng ban Điều tra</span>
+                    <span>Lvl 5</span>
+                    <span>Chuyên Viên Phân Tích</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 6</span>
+                    <span>Trưởng Nhóm Điều Tra</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 7</span>
+                    <span>Thanh Tra Cao Cấp</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 8</span>
+                    <span>Bậc Thầy Suy Luận</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Lvl 9</span>
+                    <span>Thám Tử Huyền Thoại</span>
                   </div>
                   <div className="flex justify-between text-amber-300">
-                    <span>Lvl 15+</span>
-                    <span>Huyền thoại Phá án</span>
+                    <span>Lvl 10</span>
+                    <span>Cục Trưởng Điều Tra</span>
                   </div>
                 </div>
               </div>
