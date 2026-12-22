@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { ClueItem, ClueLinkItem, LocationItem } from '@/lib/types';
+import { loadCaseArchiveData } from '@/lib/case-archive';
 import { GlassCard } from '@/components/ui/GlassCard';
 
 interface TimelineEventRow {
@@ -40,6 +41,43 @@ interface SuspectRow {
   motive?: string | null;
   alibi?: string | null;
   avatar_url?: string | null;
+  archive_conclusion?: string | null;
+  is_culprit?: boolean;
+}
+
+interface ArchiveDraftResponse {
+  archive_victim_name: string | null;
+  archive_victim_description: string | null;
+  archive_mystery: string | null;
+  archive_solution: string | null;
+  suspects: {
+    id: string;
+    archive_conclusion: string | null;
+    is_culprit: boolean;
+  }[];
+}
+
+function isArchiveDraftResponse(value: unknown): value is ArchiveDraftResponse {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const draft = value as Record<string, unknown>;
+  const isOptionalText = (field: unknown) => field === null || typeof field === 'string';
+
+  return (
+    isOptionalText(draft.archive_victim_name) &&
+    isOptionalText(draft.archive_victim_description) &&
+    isOptionalText(draft.archive_mystery) &&
+    isOptionalText(draft.archive_solution) &&
+    Array.isArray(draft.suspects) &&
+    draft.suspects.every(
+      (suspect) =>
+        Boolean(suspect) &&
+        typeof suspect === 'object' &&
+        !Array.isArray(suspect) &&
+        typeof suspect.id === 'string' &&
+        isOptionalText(suspect.archive_conclusion) &&
+        typeof suspect.is_culprit === 'boolean',
+    )
+  );
 }
 
 export default function AdminCaseDetailPage() {
@@ -54,6 +92,18 @@ export default function AdminCaseDetailPage() {
   const [timelineLoadError, setTimelineLoadError] = useState('');
   const [briefingSummary, setBriefingSummary] = useState('');
   const [briefingGuide, setBriefingGuide] = useState('');
+  const [archiveSubtitle, setArchiveSubtitle] = useState('');
+  const [archiveCoverImage, setArchiveCoverImage] = useState('');
+  const [archiveVictimName, setArchiveVictimName] = useState('');
+  const [archiveVictimDescription, setArchiveVictimDescription] = useState('');
+  const [archiveMystery, setArchiveMystery] = useState('');
+  const [archiveSolution, setArchiveSolution] = useState('');
+  const [archiveSaveError, setArchiveSaveError] = useState('');
+  const [archiveSaved, setArchiveSaved] = useState('');
+  const [savingArchive, setSavingArchive] = useState(false);
+  const [generatingArchive, setGeneratingArchive] = useState(false);
+  const [archiveAiError, setArchiveAiError] = useState('');
+  const [archiveAiNotice, setArchiveAiNotice] = useState('');
   const [caseTitle, setCaseTitle] = useState('');
   const [caseDifficulty, setCaseDifficulty] = useState(3);
   const [difficultyReason, setDifficultyReason] = useState('');
@@ -143,6 +193,12 @@ export default function AdminCaseDetailPage() {
       setDifficultyReason(caseData.difficulty_reason || '');
       setBriefingSummary(caseData.briefing_summary || '');
       setBriefingGuide(caseData.briefing_guide || '');
+      setArchiveSubtitle(caseData.subtitle || '');
+      setArchiveCoverImage(caseData.cover_image_url || '');
+      setArchiveVictimName(caseData.archive_victim_name || '');
+      setArchiveVictimDescription(caseData.archive_victim_description || '');
+      setArchiveMystery(caseData.archive_mystery || '');
+      setArchiveSolution(caseData.archive_solution || '');
       setBriefingError('');
     }
     if (locs) setLocations(locs);
@@ -184,6 +240,176 @@ export default function AdminCaseDetailPage() {
       return;
     }
     setBriefingSaved('Đã lưu nội dung hồ sơ nhập môn lên Supabase.');
+  };
+
+  const handleSaveArchive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingArchive(true);
+    setArchiveSaveError('');
+    setArchiveSaved('');
+
+    const { error } = await supabase
+      .from('cases')
+      .update({
+        title: caseTitle.trim() || caseId,
+        subtitle: archiveSubtitle.trim() || null,
+        cover_image_url: archiveCoverImage.trim() || null,
+        difficulty: Math.max(1, Math.min(5, caseDifficulty)),
+        archive_victim_name: archiveVictimName.trim() || null,
+        archive_victim_description: archiveVictimDescription.trim() || null,
+        archive_mystery: archiveMystery.trim() || null,
+        archive_solution: archiveSolution.trim() || null,
+      })
+      .eq('id', caseId);
+
+    setSavingArchive(false);
+    if (error) {
+      setArchiveSaveError(
+        `Không lưu được nội dung sách: ${error.message}. Hãy chạy supabase/case_archive_fields.sql trong Supabase SQL Editor rồi thử lại.`,
+      );
+      return;
+    }
+    setArchiveSaved('Đã lưu nội dung Sách hồ sơ đóng lại.');
+  };
+
+  const handleGenerateArchive = async () => {
+    setGeneratingArchive(true);
+    setArchiveAiError('');
+    setArchiveAiNotice('');
+
+    try {
+      const currentCaseData = await loadCaseArchiveData(caseId);
+      const response = await fetch('/api/admin/generate-archive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caseData: currentCaseData }),
+      });
+
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          result && typeof result === 'object' && 'error' in result &&
+          typeof result.error === 'string'
+            ? result.error
+            : 'Không thể tạo bản nháp sách bằng AI.';
+        throw new Error(message);
+      }
+
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !('archive' in result) ||
+        !isArchiveDraftResponse(result.archive)
+      ) {
+        throw new Error('Dữ liệu sách AI trả về không hợp lệ.');
+      }
+
+      const generatedDraft = result.archive;
+      const existingText = (value: unknown) =>
+        typeof value === 'string' ? value : null;
+      const draft: ArchiveDraftResponse = {
+        ...generatedDraft,
+        archive_victim_name:
+          generatedDraft.archive_victim_name ??
+          existingText(currentCaseData.archive_victim_name),
+        archive_victim_description:
+          generatedDraft.archive_victim_description ??
+          existingText(currentCaseData.archive_victim_description),
+        archive_mystery:
+          generatedDraft.archive_mystery ?? existingText(currentCaseData.archive_mystery),
+        archive_solution:
+          generatedDraft.archive_solution ?? existingText(currentCaseData.archive_solution),
+        suspects: generatedDraft.suspects.map((suspect) => {
+          const existing = currentCaseData.suspects?.find(
+            (item) => item.id === suspect.id,
+          );
+          return {
+            ...suspect,
+            archive_conclusion:
+              suspect.archive_conclusion ??
+              (typeof existing?.archive_conclusion === 'string'
+                ? existing.archive_conclusion
+                : null),
+            is_culprit: suspect.is_culprit || existing?.is_culprit === true,
+          };
+        }),
+      };
+      setArchiveVictimName(draft.archive_victim_name || '');
+      setArchiveVictimDescription(draft.archive_victim_description || '');
+      setArchiveMystery(draft.archive_mystery || '');
+      setArchiveSolution(draft.archive_solution || '');
+      setSuspects((current) =>
+        current.map((suspect) => {
+          const generated = draft.suspects.find((item) => item.id === suspect.id);
+          return generated
+            ? {
+                ...suspect,
+                archive_conclusion: generated.archive_conclusion,
+                is_culprit: generated.is_culprit,
+              }
+            : suspect;
+        }),
+      );
+
+      const [caseWrite, suspectWrites] = await Promise.all([
+        supabase
+          .from('cases')
+          .update({
+            archive_victim_name: draft.archive_victim_name,
+            archive_victim_description: draft.archive_victim_description,
+            archive_mystery: draft.archive_mystery,
+            archive_solution: draft.archive_solution,
+          })
+          .eq('id', caseId)
+          .select('id')
+          .maybeSingle(),
+        Promise.all(
+          draft.suspects.map(async (suspect) => ({
+            suspectId: suspect.id,
+            result: await supabase
+              .from('suspects')
+              .update({
+                archive_conclusion: suspect.archive_conclusion,
+                is_culprit: suspect.is_culprit,
+              })
+              .eq('id', suspect.id)
+              .eq('case_id', caseId)
+              .select('id')
+              .maybeSingle(),
+          })),
+        ),
+      ]);
+
+      const writeErrors: string[] = [];
+      if (caseWrite.error) {
+        writeErrors.push(`nội dung vụ án: ${caseWrite.error.message}`);
+      } else if (!caseWrite.data) {
+        writeErrors.push('không tìm thấy hồ sơ vụ án để lưu');
+      }
+      for (const { suspectId, result: suspectWrite } of suspectWrites) {
+        if (suspectWrite.error) {
+          writeErrors.push(`${suspectId}: ${suspectWrite.error.message}`);
+        } else if (!suspectWrite.data) {
+          writeErrors.push(`${suspectId}: không tìm thấy nghi phạm để lưu`);
+        }
+      }
+      if (writeErrors.length) {
+        throw new Error(
+          `AI đã soạn xong nhưng việc ghi hồ sơ chưa hoàn tất: ${writeErrors.join('; ')}. Bản nháp vẫn còn trên biểu mẫu để kiểm tra và lưu lại.`,
+        );
+      }
+
+      setArchiveSaved('AI đã đọc dữ liệu vụ án hiện có và ghi nội dung vào Sách hồ sơ đóng lại.');
+      setArchiveAiNotice(
+        'Nội dung AI đã được lưu. Hãy đọc lại và chỉnh sửa nếu cần; thay đổi thủ công tiếp theo vẫn cần bấm nút lưu tương ứng.',
+      );
+    } catch (error) {
+      setArchiveAiError(
+        error instanceof Error ? error.message : 'Lỗi tạo bản nháp sách bằng AI.',
+      );
+    } finally {
+      setGeneratingArchive(false);
+    }
   };
 
   const handleAssessDifficulty = async () => {
@@ -404,6 +630,30 @@ export default function AdminCaseDetailPage() {
     loadData();
   };
 
+  const handleSaveSuspectArchive = async (suspect: SuspectRow) => {
+    const { error } = await supabase
+      .from('suspects')
+      .update({
+        name: suspect.name.trim(),
+        role: suspect.role?.trim() || null,
+        motive: suspect.motive?.trim() || null,
+        alibi: suspect.alibi?.trim() || null,
+        avatar_url: suspect.avatar_url?.trim() || null,
+        archive_conclusion: suspect.archive_conclusion?.trim() || null,
+        is_culprit: Boolean(suspect.is_culprit),
+      })
+      .eq('id', suspect.id)
+      .eq('case_id', caseId);
+
+    if (error) {
+      alert(
+        `Không lưu được kết luận nghi phạm: ${error.message}. Hãy chạy supabase/case_archive_fields.sql trong Supabase SQL Editor rồi thử lại.`,
+      );
+      return;
+    }
+    loadData();
+  };
+
   const handleAddLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
@@ -542,6 +792,155 @@ export default function AdminCaseDetailPage() {
               >
                 <Save className="h-4 w-4" />
                 {savingBriefing ? 'Đang lưu...' : 'Lưu hồ sơ nhập môn'}
+              </button>
+            </div>
+          </form>
+        </GlassCard>
+
+        <GlassCard className="space-y-4 border-rose-500/30 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-rose-300" />
+              <div>
+                <h2 className="text-sm font-black uppercase text-rose-200">
+                  Nội dung Sách hồ sơ đóng lại
+                </h2>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  AI đọc dữ liệu đã lưu của vụ án và tự ghi phần tổng kết vào sách sau khi tạo.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateArchive}
+              disabled={generatingArchive}
+              className="inline-flex items-center gap-2 rounded-lg border border-violet-400/40 bg-violet-500/15 px-3 py-2 text-xs font-black text-violet-200 transition hover:bg-violet-500/25 disabled:cursor-wait disabled:opacity-60"
+            >
+              {generatingArchive ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {generatingArchive ? 'AI đang đọc & viết...' : 'AI viết & lưu'}
+            </button>
+          </div>
+
+          {archiveAiError && (
+            <p role="alert" className="text-xs font-semibold text-rose-300">
+              {archiveAiError}
+            </p>
+          )}
+          {archiveAiNotice && (
+            <p role="status" className="rounded-lg border border-violet-400/20 bg-violet-500/10 p-3 text-xs text-violet-200">
+              {archiveAiNotice}
+            </p>
+          )}
+
+          <form onSubmit={handleSaveArchive} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-200">Tên vụ án</span>
+                <input
+                  value={caseTitle}
+                  onChange={(event) => setCaseTitle(event.target.value)}
+                  placeholder="Tên hiển thị trên bìa"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-200">Phụ đề hồ sơ</span>
+                <input
+                  value={archiveSubtitle}
+                  onChange={(event) => setArchiveSubtitle(event.target.value)}
+                  placeholder="Phụ đề (không bắt buộc)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-200">URL ảnh bìa</span>
+                <input
+                  value={archiveCoverImage}
+                  onChange={(event) => setArchiveCoverImage(event.target.value)}
+                  placeholder="https://... hoặc /images/..."
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-200">Độ khó (1–5 sao)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={caseDifficulty}
+                  onChange={(event) =>
+                    setCaseDifficulty(Math.max(1, Math.min(5, Number(event.target.value) || 1)))
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-rose-400 focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-200">Tên nạn nhân</span>
+              <input
+                value={archiveVictimName}
+                onChange={(event) => setArchiveVictimName(event.target.value)}
+                placeholder="Tên nạn nhân (nếu có)"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-200">Thông tin nạn nhân</span>
+              <textarea
+                rows={3}
+                value={archiveVictimDescription}
+                onChange={(event) => setArchiveVictimDescription(event.target.value)}
+                placeholder="Vai trò, hoàn cảnh hoặc thông tin liên quan đến nạn nhân."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-200">Bí ẩn trung tâm</span>
+              <textarea
+                rows={3}
+                value={archiveMystery}
+                onChange={(event) => setArchiveMystery(event.target.value)}
+                placeholder="Câu hỏi hoặc bí ẩn chính mà vụ án cần giải đáp."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-200">Lời giải / tường thuật kết thúc</span>
+              <textarea
+                rows={7}
+                value={archiveSolution}
+                onChange={(event) => setArchiveSolution(event.target.value)}
+                placeholder="Viết đầy đủ diễn biến được hé lộ, cách chứng cứ kết nối và kết luận cuối cùng."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+              />
+            </label>
+
+            {archiveSaveError && (
+              <p role="alert" className="text-xs font-semibold text-rose-300">
+                {archiveSaveError}
+              </p>
+            )}
+            {archiveSaved && (
+              <p role="status" className="text-xs font-semibold text-emerald-300">
+                {archiveSaved}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingArchive}
+                className="inline-flex items-center gap-2 rounded-lg bg-rose-500 px-4 py-2.5 text-xs font-black uppercase text-white transition hover:bg-rose-400 disabled:cursor-wait disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {savingArchive ? 'Đang lưu...' : 'Lưu nội dung sách'}
               </button>
             </div>
           </form>
@@ -963,32 +1362,152 @@ export default function AdminCaseDetailPage() {
             {suspects.map((s) => (
               <div
                 key={s.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-700/70 bg-slate-950/60 px-4 py-2.5 text-xs"
+                className="space-y-3 rounded-lg border border-slate-700/70 bg-slate-950/60 p-4 text-xs"
               >
-                <div className="flex items-center gap-3">
-                  {s.avatar_url && (
-                    <img
-                      src={s.avatar_url}
-                      alt={s.name}
-                      className="h-9 w-9 rounded object-cover"
-                    />
-                  )}
-                  <div>
-                    <span className="font-bold text-cyan-300">{s.id}</span> —{' '}
-                    <span className="font-semibold text-white">{s.name}</span>{' '}
-                    <span className="text-slate-400">
-                      {s.role ? `• ${s.role}` : ''}{' '}
-                      {s.motive ? `• Động cơ: ${s.motive}` : ''}
-                    </span>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {s.avatar_url && (
+                      <img
+                        src={s.avatar_url}
+                        alt={s.name}
+                        className="h-10 w-10 shrink-0 rounded object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div>
+                        <span className="font-bold text-cyan-300">{s.id}</span> —{' '}
+                        <span className="font-semibold text-white">{s.name}</span>
+                      </div>
+                      <p className="mt-1 text-slate-400">
+                        {s.role ? `${s.role} · ` : ''}
+                        {s.motive ? `Động cơ: ${s.motive}` : ''}
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSuspect(s.id)}
+                    aria-label={`Xóa nghi phạm ${s.name}`}
+                    className="shrink-0 text-rose-400 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteSuspect(s.id)}
-                  className="text-rose-400 hover:text-rose-300"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <input
+                    aria-label={`Tên nghi phạm ${s.id}`}
+                    value={s.name}
+                    onChange={(event) =>
+                      setSuspects((current) =>
+                        current.map((suspect) =>
+                          suspect.id === s.id ? { ...suspect, name: event.target.value } : suspect,
+                        ),
+                      )
+                    }
+                    placeholder="Tên"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
+                  />
+                  <input
+                    aria-label={`Vai trò nghi phạm ${s.id}`}
+                    value={s.role || ''}
+                    onChange={(event) =>
+                      setSuspects((current) =>
+                        current.map((suspect) =>
+                          suspect.id === s.id ? { ...suspect, role: event.target.value } : suspect,
+                        ),
+                      )
+                    }
+                    placeholder="Vai trò"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
+                  />
+                  <input
+                    aria-label={`Động cơ nghi phạm ${s.id}`}
+                    value={s.motive || ''}
+                    onChange={(event) =>
+                      setSuspects((current) =>
+                        current.map((suspect) =>
+                          suspect.id === s.id ? { ...suspect, motive: event.target.value } : suspect,
+                        ),
+                      )
+                    }
+                    placeholder="Động cơ"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
+                  />
+                  <input
+                    aria-label={`URL ảnh nghi phạm ${s.id}`}
+                    value={s.avatar_url || ''}
+                    onChange={(event) =>
+                      setSuspects((current) =>
+                        current.map((suspect) =>
+                          suspect.id === s.id
+                            ? { ...suspect, avatar_url: event.target.value }
+                            : suspect,
+                        ),
+                      )
+                    }
+                    placeholder="URL ảnh đại diện"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100"
+                  />
+                  <textarea
+                    aria-label={`Lời khai ban đầu của ${s.name}`}
+                    rows={2}
+                    value={s.alibi || ''}
+                    onChange={(event) =>
+                      setSuspects((current) =>
+                        current.map((suspect) =>
+                          suspect.id === s.id ? { ...suspect, alibi: event.target.value } : suspect,
+                        ),
+                      )
+                    }
+                    placeholder="Lời khai ban đầu / ngoại phạm"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 sm:col-span-2 lg:col-span-4"
+                  />
+                </div>
+                <label className="block space-y-1.5">
+                  <span className="font-bold text-slate-300">Kết luận sự thật về nghi phạm</span>
+                  <textarea
+                    rows={3}
+                    value={s.archive_conclusion || ''}
+                    onChange={(event) =>
+                      setSuspects((current) =>
+                        current.map((suspect) =>
+                          suspect.id === s.id
+                            ? { ...suspect, archive_conclusion: event.target.value }
+                            : suspect,
+                        ),
+                      )
+                    }
+                    placeholder="Kết cục, lời thú nhận hoặc điều tra xác nhận được."
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex items-center gap-2 font-semibold text-rose-200">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(s.is_culprit)}
+                      onChange={(event) =>
+                        setSuspects((current) =>
+                          current.map((suspect) =>
+                            suspect.id === s.id
+                              ? { ...suspect, is_culprit: event.target.checked }
+                              : suspect,
+                          ),
+                        )
+                      }
+                      className="h-4 w-4 accent-rose-500"
+                    />
+                    Đánh dấu là hung thủ
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveSuspectArchive(s)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-2 font-bold text-cyan-200 transition hover:bg-cyan-500/20"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Lưu kết luận
+                  </button>
+                </div>
               </div>
             ))}
           </div>

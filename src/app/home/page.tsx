@@ -27,6 +27,9 @@ import { BottomBar } from '@/components/layout/BottomBar';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { CaseProgressBar } from '@/components/ui/CaseProgressBar';
 import { History } from 'lucide-react';
+import CaseArchiveBook from '@/components/CaseArchiveBook';
+import { loadCaseArchiveData } from '@/lib/case-archive';
+import type { CaseArchiveData } from '@/lib/case-archive';
 const FALLBACK_CASES: CaseItem[] = [
   {
     id: 'VA-001',
@@ -72,6 +75,12 @@ export default function HomePage() {
     progressPercent: 0,
   });
   const [archiveProgress, setArchiveProgress] = useState<Record<string, number>>({});
+  const [archiveSolved, setArchiveSolved] = useState<Record<string, boolean>>({});
+  const [archiveData, setArchiveData] = useState<CaseArchiveData | null>(null);
+  const [archiveCompletedAt, setArchiveCompletedAt] = useState<string | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveLoadingCaseId, setArchiveLoadingCaseId] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState('');
 
   useEffect(() => {
     async function initHome() {
@@ -127,12 +136,13 @@ export default function HomePage() {
         board_links: links,
         scene_clues: sceneClues,
         interrogated,
-        solved: percent >= 100,
+        solved: p.is_solved,
         progressPercent: percent,
       });
 
       // 2. Tải % tiến độ của tất cả các vụ án cho tab Archive
       const map: Record<string, number> = {};
+      const solvedMap: Record<string, boolean> = {};
       await Promise.all(
         cases.map(async (c) => {
           const cp = await loadProgress(c.id);
@@ -140,9 +150,11 @@ export default function HomePage() {
             Math.min(cp.scanned_clues?.length || 0, 3) +
             Math.min(cp.board_links?.length || 0, 3);
           map[c.id] = Math.min(100, Math.round((count / 6) * 100));
+          solvedMap[c.id] = cp.is_solved;
         })
       );
       setArchiveProgress(map);
+      setArchiveSolved(solvedMap);
     }
 
     loadNotebookData();
@@ -174,6 +186,26 @@ export default function HomePage() {
   const openNotebook = (tab: 'log' | 'archive') => {
     setNotebookTab(tab);
     setShowNotebook(true);
+  };
+
+  const openCaseArchive = async (caseId: string) => {
+    setArchiveLoadingCaseId(caseId);
+    setArchiveError('');
+    try {
+      const [data, progress] = await Promise.all([
+        loadCaseArchiveData(caseId),
+        loadProgress(caseId),
+      ]);
+      setArchiveData(data);
+      setArchiveCompletedAt(progress.updated_at ?? null);
+      setArchiveOpen(true);
+    } catch (error) {
+      setArchiveError(
+        error instanceof Error ? error.message : 'Không thể mở sách lưu trữ.',
+      );
+    } finally {
+      setArchiveLoadingCaseId(null);
+    }
   };
 
   const quickMenus = [
@@ -678,78 +710,107 @@ export default function HomePage() {
                 {cases.map((c) => {
                   const isCurrent = c.id === activeCase.id;
                   const pct = archiveProgress[c.id] ?? 0;
+                  const isSolved = archiveSolved[c.id] ?? false;
                   const statusLabel =
-                    pct >= 100
+                    isSolved
                       ? 'Đã phá án'
                       : pct > 0
                         ? 'Đang điều tra'
                         : 'Chưa chơi';
                   const statusClass =
-                    pct >= 100
+                    isSolved
                       ? 'bg-emerald-500/20 text-emerald-300'
                       : pct > 0
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-slate-700/60 text-slate-300';
 
                   return (
-                    <button
+                    <div
                       key={c.id}
-                      type="button"
-                      onClick={() => handleSelectCase(c.id)}
-                      className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${
+                      className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 transition ${
                         isCurrent
                           ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50'
                           : 'border-slate-700/80 bg-slate-900/70 hover:border-slate-500 hover:bg-slate-800/80'
                       }`}
                     >
-                      <img
-                        src={c.cover_image_url || '/images/case-harbor.jpg'}
-                        alt={c.title}
-                        className="h-20 w-24 shrink-0 rounded-lg object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold uppercase text-amber-400">
-                            {c.id}
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${statusClass}`}
-                          >
-                            {statusLabel}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 truncate text-sm font-black text-white">
-                          {c.title}
-                        </div>
-                        {c.subtitle && (
-                          <div className="truncate text-[11px] text-slate-400">
-                            {c.subtitle}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCase(c.id)}
+                        className="flex w-full min-w-0 items-center gap-3 text-left"
+                      >
+                        <img
+                          src={c.cover_image_url || '/images/case-harbor.jpg'}
+                          alt={c.title}
+                          className="h-20 w-24 shrink-0 rounded-lg object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-bold uppercase text-amber-400">
+                              {c.id}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${statusClass}`}
+                            >
+                              {statusLabel}
+                            </span>
                           </div>
-                        )}
-                        <div className="mt-1.5 flex items-center justify-between">
-                          <div className="flex items-center gap-0.5">
-                            {Array.from({ length: c.difficulty || 3 }).map(
-                              (_, i) => (
-                                <Star
-                                  key={i}
-                                  className="h-3 w-3 fill-amber-400 text-amber-400"
-                                />
-                              )
-                            )}
+                          <div className="mt-0.5 truncate text-sm font-black text-white">
+                            {c.title}
                           </div>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-300">
-                            <Clock className="h-3 w-3 text-amber-400" />
-                            {pct}%
-                          </span>
+                          {c.subtitle && (
+                            <div className="truncate text-[11px] text-slate-400">
+                              {c.subtitle}
+                            </div>
+                          )}
+                          <div className="mt-1.5 flex items-center justify-between">
+                            <div className="flex items-center gap-0.5">
+                              {Array.from({ length: c.difficulty || 3 }).map(
+                                (_, i) => (
+                                  <Star
+                                    key={i}
+                                    className="h-3 w-3 fill-amber-400 text-amber-400"
+                                  />
+                                )
+                              )}
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-300">
+                              <Clock className="h-3 w-3 text-amber-400" />
+                              {pct}%
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </button>
+                      </button>
+                      {isSolved && (
+                        <button
+                          type="button"
+                          onClick={() => openCaseArchive(c.id)}
+                          disabled={archiveLoadingCaseId === c.id}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2 py-2 text-[10px] font-black uppercase tracking-wide text-amber-200 transition hover:bg-amber-500/20 disabled:opacity-60"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          {archiveLoadingCaseId === c.id ? 'Đang mở...' : 'Mở sách lưu trữ'}
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             )}
           </div>
         </div>
+      )}
+      {archiveError && (
+        <p role="alert" className="fixed bottom-5 right-5 z-[80] max-w-sm rounded-lg border border-rose-500/40 bg-slate-950 p-3 text-xs text-rose-200 shadow-xl">
+          {archiveError}
+        </p>
+      )}
+      {archiveData && (
+        <CaseArchiveBook
+          caseData={archiveData}
+          isOpen={archiveOpen}
+          onClose={() => setArchiveOpen(false)}
+          completedAt={archiveCompletedAt}
+        />
       )}
     </main>
   );

@@ -10,6 +10,7 @@ export interface PlayerProgress {
   timeline_done: boolean;
   progress_percent: number;
   is_solved: boolean;
+  updated_at?: string;
 }
 
 const PLAYER_KEY = 'hoso_player_id';
@@ -98,12 +99,14 @@ export async function saveProgress(
     ...patch,
     player_id: playerId,
     case_id: caseId,
+    updated_at: new Date().toISOString(),
   };
   merged.progress_percent = calcProgressPercent(merged);
   merged.is_solved = merged.progress_percent >= 100;
 
   // Lưu local trước cho mượt
   localStorage.setItem(`progress_${caseId}`, JSON.stringify(merged));
+  window.dispatchEvent(new CustomEvent('case-progress-updated', { detail: merged }));
 
   // Đảm bảo có profile trước khi upsert progress
   await supabase
