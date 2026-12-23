@@ -728,12 +728,20 @@ export default function AdminCaseDetailPage() {
               Quản lý nội dung vụ án • {caseId}
             </h1>
           </div>
-          <Link
-            href={`/case/${caseId}/map`}
-            className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black uppercase text-slate-950 hover:bg-amber-400"
-          >
-            Chơi thử vụ án
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/admin/cases/${caseId}/gameplay`}
+              className="rounded-lg border border-violet-400/40 bg-violet-500/10 px-4 py-2 text-xs font-black uppercase text-violet-200 hover:bg-violet-500/20"
+            >
+              Kịch bản gameplay
+            </Link>
+            <Link
+              href={`/case/${caseId}/map`}
+              className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black uppercase text-slate-950 hover:bg-amber-400"
+            >
+              Chơi thử vụ án
+            </Link>
+          </div>
         </div>
 
         <GlassCard className="space-y-4 border-amber-500/30 p-5">

@@ -139,6 +139,37 @@ export async function saveProgress(
   return merged;
 }
 
+export async function registerCasePlay(caseId: string): Promise<void> {
+  const playerId = getOrCreatePlayerId();
+  const { error: profileError } = await supabase
+    .from('player_profiles')
+    .upsert({ id: playerId }, { onConflict: 'id' });
+
+  if (profileError) {
+    console.error('Lỗi tạo hồ sơ người chơi khi bắt đầu vụ án:', profileError.message);
+    return;
+  }
+
+  const { error } = await supabase.from('player_progress').upsert(
+    {
+      player_id: playerId,
+      case_id: caseId,
+      found_clues: [],
+      scanned_clues: [],
+      board_links: [],
+      stress_level: 0,
+      timeline_done: false,
+      progress_percent: 0,
+      is_solved: false,
+    },
+    { onConflict: 'player_id,case_id', ignoreDuplicates: true }
+  );
+
+  if (error) {
+    console.error('Lỗi ghi nhận lượt chơi lên Supabase:', error.message);
+  }
+}
+
 // ==========================================
 // HỆ THỐNG CẤP ĐỘ & HẠNG (DỰA TRÊN STARS / XP)
 // ==========================================

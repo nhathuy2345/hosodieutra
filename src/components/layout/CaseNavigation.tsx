@@ -8,6 +8,7 @@ import {
   Clock3,
   FileSearch,
   FlaskConical,
+  Gavel,
   Map,
   Network,
   Search,
@@ -17,7 +18,7 @@ import { BackButton } from '@/components/ui/BackButton';
 import CaseArchiveBook from '@/components/CaseArchiveBook';
 import { loadCaseArchiveData } from '@/lib/case-archive';
 import type { CaseArchiveData } from '@/lib/case-archive';
-import { loadProgress, PlayerProgress } from '@/lib/progress';
+import { loadProgress, PlayerProgress, registerCasePlay } from '@/lib/progress';
 
 interface CaseNavigationProps {
   caseId: string;
@@ -40,6 +41,7 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
     { label: 'Bảng manh mối', href: `/case/${caseId}/board`, icon: Network },
     { label: 'Thẩm vấn', href: `/case/${caseId}/interrogate`, icon: FileSearch },
     { label: 'Tái hiện', href: `/case/${caseId}/timeline`, icon: Clock3 },
+    { label: 'Kết luận', href: `/case/${caseId}/verdict`, icon: Gavel },
   ];
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
 
   useEffect(() => {
     let active = true;
+    void registerCasePlay(caseId);
     loadProgress(caseId).then((progress) => {
       if (active) setIsSolved(progress.is_solved);
     });

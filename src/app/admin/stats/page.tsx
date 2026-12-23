@@ -35,6 +35,7 @@ interface PlayerRow {
 
 export default function AdminStatsPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [caseStats, setCaseStats] = useState<CaseStatRow[]>([]);
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [totals, setTotals] = useState({
@@ -47,23 +48,31 @@ export default function AdminStatsPage() {
   useEffect(() => {
     async function loadStats() {
       setLoading(true);
+      setLoadError('');
 
-      const [{ data: casesData }, { data: progressData }, { data: profilesData }] =
-        await Promise.all([
-          supabase.from('cases').select('id, title, play_count, status'),
-          supabase
-            .from('player_progress')
-            .select('case_id, stress_level, timeline_done, found_clues'),
-          supabase
-            .from('player_profiles')
-            .select('id, display_name, stars, coins, energy')
-            .order('stars', { ascending: false })
-            .limit(20),
-        ]);
+      const [casesResult, progressResult, profilesResult] = await Promise.all([
+        supabase.from('cases').select('id, title, status'),
+        supabase
+          .from('player_progress')
+          .select('case_id, stress_level, timeline_done, found_clues'),
+        supabase
+          .from('player_profiles')
+          .select('id, display_name, stars, coins, energy')
+          .order('stars', { ascending: false })
+          .limit(20),
+      ]);
 
-      const cases = casesData || [];
-      const progresses = progressData || [];
-      const profiles = profilesData || [];
+      const queryError =
+        casesResult.error || progressResult.error || profilesResult.error;
+      if (queryError) {
+        setLoadError(`Không tải được thống kê từ Supabase: ${queryError.message}`);
+        setLoading(false);
+        return;
+      }
+
+      const cases = casesResult.data || [];
+      const progresses = progressResult.data || [];
+      const profiles = profilesResult.data || [];
 
       const computedCases: CaseStatRow[] = cases.map((c) => {
         const rows = progresses.filter((p) => p.case_id === c.id);
@@ -79,7 +88,7 @@ export default function AdminStatsPage() {
         return {
           id: c.id,
           title: c.title,
-          play_count: Number(c.play_count) || 0,
+          play_count: rows.length,
           status: c.status || 'PUBLISHED',
           started_players: rows.length,
           solved_players: solvedCount,
@@ -91,7 +100,7 @@ export default function AdminStatsPage() {
       setPlayers(profiles);
       setTotals({
         totalCases: cases.length,
-        totalPlays: cases.reduce((s, c) => s + (Number(c.play_count) || 0), 0),
+        totalPlays: progresses.length,
         totalSolved: progresses.filter((p) => p.timeline_done).length,
         totalPlayers: profiles.length,
       });
@@ -125,6 +134,12 @@ export default function AdminStatsPage() {
             + Tạo vụ án bằng AI
           </Link>
         </div>
+
+        {loadError && (
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 p-3 text-sm text-rose-200">
+            {loadError}
+          </p>
+        )}
 
         {/* 4 thẻ tổng quan */}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">

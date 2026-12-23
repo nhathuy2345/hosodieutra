@@ -18,23 +18,11 @@ import { CaseItem, CaseStatus } from '@/lib/types';
 import { getStatusBadge } from '@/lib/game-helpers';
 import { GlassCard } from '@/components/ui/GlassCard';
 
-const FALLBACK_CASES: CaseItem[] = [
-  {
-    id: 'VA-001',
-    title: 'Án mạng ở Bến Cảng',
-    subtitle: 'Hiện trường Kho số 4',
-    difficulty: 3,
-    chapters: 3,
-    status: 'PUBLISHED',
-    cover_image_url: '/images/case-harbor.jpg',
-    play_count: 42510,
-  },
-];
-
 export default function AdminDashboardPage() {
-  const [cases, setCases] = useState<CaseItem[]>(FALLBACK_CASES);
+  const [cases, setCases] = useState<CaseItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [showModal, setShowModal] = useState(false);
 
   const [newId, setNewId] = useState('');
@@ -46,14 +34,31 @@ export default function AdminDashboardPage() {
 
   const fetchCases = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('cases')
-      .select('*')
-      .order('created_at', { ascending: false });
+    setLoadError('');
+    const [casesResult, progressResult] = await Promise.all([
+      supabase.from('cases').select('*').order('created_at', { ascending: false }),
+      supabase.from('player_progress').select('case_id'),
+    ]);
 
-    if (!error && data && data.length > 0) {
-      setCases(data);
+    const queryError = casesResult.error || progressResult.error;
+    if (queryError) {
+      setCases([]);
+      setLoadError(`Không tải được dữ liệu từ Supabase: ${queryError.message}`);
+      setLoading(false);
+      return;
     }
+
+    const playCounts = new Map<string, number>();
+    for (const progress of progressResult.data || []) {
+      playCounts.set(progress.case_id, (playCounts.get(progress.case_id) || 0) + 1);
+    }
+
+    setCases(
+      (casesResult.data || []).map((item) => ({
+        ...item,
+        play_count: playCounts.get(item.id) || 0,
+      }))
+    );
     setLoading(false);
   };
 
@@ -199,6 +204,12 @@ export default function AdminDashboardPage() {
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                       Đang tải dữ liệu từ Supabase...
+                    </td>
+                  </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan={7} role="alert" className="px-4 py-8 text-center text-rose-300">
+                      {loadError}
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
