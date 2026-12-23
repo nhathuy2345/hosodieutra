@@ -64,7 +64,9 @@ Hãy đọc kỹ cốt truyện vụ án dài dưới đây và chuyển đổi 
       "hotspot_y": 65,
       "requires_uv": false,
       "forensic_match_target": "Tên nghi phạm hoặc null",
-      "forensic_match_percent": 98.5
+      "forensic_match_percent": 98.5,
+      "forensic_method": "fingerprint, dna, chemical hoặc null",
+      "forensic_hint": "Gợi ý lấy mẫu/phân tích dựa trên đặc điểm vật chứng, không tiết lộ kết quả hoặc nghi phạm"
     }
   ],
   "clue_links": [
@@ -87,6 +89,7 @@ Yêu cầu bắt buộc:
 - Đọc toàn bộ cốt truyện trước khi tách dữ liệu. Chỉ dùng sự kiện, con người và vật chứng có căn cứ trong nội dung nguồn; không tự tạo hung thủ, động cơ, chứng cứ, quan hệ hay thời gian.
 - Tạo hồ sơ cho 3-5 nghi phạm nếu nội dung nguồn có đủ nhân vật bị nghi vấn. Chỉ ghi vai trò, động cơ, lời khai/ngoại phạm khi có căn cứ; trường không có dữ kiện phải là null. Không tự biến nhân vật phụ thành nghi phạm.
 - forensic_match_target của manh mối chỉ được là tên chính xác của một nghi phạm trong suspects hoặc null.
+- forensic_method chỉ dùng fingerprint, dna, chemical hoặc null; chỉ chọn khi loại mẫu và phương pháp có căn cứ trong cốt truyện. forensic_hint nêu đặc điểm mẫu cần lấy/phân tích, không tiết lộ kết quả đối chiếu hay nghi phạm.
 - Với hồ sơ đủ thông tin, hướng tới 4-6 địa điểm, 12-18 manh mối có giá trị suy luận, 8-12 liên kết dây đỏ và 8-12 mốc timeline. Không chia nhỏ một dữ kiện thành nhiều manh mối hoặc tạo liên kết cho đủ số lượng. Nếu nguồn ít dữ kiện hơn, trả về ít hơn thay vì bịa.
 - Mỗi manh mối phải nêu rõ vật/chứng cứ được phát hiện, phát hiện ở đâu và dữ kiện cụ thể nào khiến nó hữu ích. Kết hợp chứng cứ vật lý, lời khai, tài liệu và mốc thời gian khi nguồn có; tránh manh mối chung chung hoặc lặp ý. Mô tả không được tiết lộ thẳng lời giải.
 - Mỗi liên kết dây đỏ phải nối hai clue id tồn tại và mô tả quan hệ suy luận cụ thể được hỗ trợ bởi nội dung nguồn; không dùng nhãn chung chung như "có liên quan".

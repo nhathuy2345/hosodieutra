@@ -69,7 +69,7 @@ export async function POST(request: Request) {
         .maybeSingle(),
       database
         .from('player_progress')
-        .select('found_clues, board_links, timeline_done')
+        .select('found_clues, board_links, timeline_done, verdict_stress')
         .eq('player_id', body.playerId)
         .eq('case_id', body.caseId)
         .maybeSingle(),
@@ -153,22 +153,47 @@ export async function POST(request: Request) {
       solution.required_interrogation_ids.length
     : 1;
   const culpritCorrect = body.suspectId === solution.culprit_suspect_id;
+  const verdictStress =
+    typeof progress.verdict_stress === 'number' ? progress.verdict_stress : 0;
   const score = Math.round(
     (culpritCorrect ? 40 : 0) +
       clueScore * 30 +
       linkScore * 15 +
       interviewScore * 10 +
-      (progress.timeline_done ? 5 : 0)
+      (progress.timeline_done ? 5 : 0) -
+      Math.min(10, Math.floor(verdictStress / 10))
   );
   const outcome = !culpritCorrect
     ? 'wrong'
     : score >= 90
       ? 'proven'
       : 'incomplete';
+  const nextVerdictStress =
+    outcome === 'proven' ? verdictStress : Math.min(100, verdictStress + 15);
+  if (nextVerdictStress !== verdictStress) {
+    const { error: stressError } = await database
+      .from('player_progress')
+      .update({ verdict_stress: nextVerdictStress })
+      .eq('player_id', body.playerId)
+      .eq('case_id', body.caseId);
+    if (stressError) {
+      console.error('Không thể cập nhật áp lực kết luận:', stressError.message);
+      return NextResponse.json(
+        { error: 'Không thể lưu áp lực kết luận. Vui lòng thử lại.' },
+        { status: 502 }
+      );
+    }
+  }
   const ending = solution.endings[outcome];
 
   return NextResponse.json(
-    { outcome, score, title: ending.title, body: ending.body },
+    {
+      outcome,
+      score,
+      title: ending.title,
+      body: ending.body,
+      verdictStress: nextVerdictStress,
+    },
     { headers: { 'Cache-Control': 'no-store' } }
   );
 }

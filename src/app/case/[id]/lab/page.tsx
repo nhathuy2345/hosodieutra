@@ -20,6 +20,7 @@ interface LabTask {
   mode: 'fingerprint' | 'dna' | 'chemical';
   tabLabel: string;
   sampleName: string;
+  forensicHint: string | null;
   targetName: string;
   matchPercent: number;
   icon: React.ElementType;
@@ -31,6 +32,7 @@ const DEFAULT_TASKS: LabTask[] = [
     mode: 'fingerprint',
     tabLabel: 'Dấu vân tay',
     sampleName: 'Đồng hồ bỏ túi vỡ (#012)',
+    forensicHint: 'Dấu vân tay còn lại trên mặt đồng hồ có thể được đối chiếu.',
     targetName: 'Trần Hùng',
     matchPercent: 98.6,
     icon: Fingerprint,
@@ -40,6 +42,7 @@ const DEFAULT_TASKS: LabTask[] = [
     mode: 'dna',
     tabLabel: 'Xét nghiệm ADN',
     sampleName: 'Vết máu khô Kho số 4',
+    forensicHint: 'Có thể lấy mẫu sinh học từ vết máu để xét nghiệm ADN.',
     targetName: 'Lê Minh',
     matchPercent: 99.4,
     icon: Dna,
@@ -49,6 +52,7 @@ const DEFAULT_TASKS: LabTask[] = [
     mode: 'chemical',
     tabLabel: 'Phân tích hóa chất',
     sampleName: 'Bùn trên đế giày',
+    forensicHint: 'Lấy mẫu bùn bám trên đế giày để phân tích thành phần đất.',
     targetName: 'Khu vực bến cảng số 4',
     matchPercent: 96.2,
     icon: FlaskConical,
@@ -75,31 +79,41 @@ export default function ForensicLabPage() {
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [labCompleted, setLabCompleted] = useState(false);
   const [candidateNames, setCandidateNames] = useState<string[]>([]);
+  const [evidenceOptions, setEvidenceOptions] = useState<
+    { id: string; label: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function initLab() {
       setLoading(true);
 
-      const [{ data }, { data: suspects }, p] = await Promise.all([
+      const [{ data }, { data: suspects }, { data: allClues }, p] = await Promise.all([
         supabase
           .from('clues')
           .select('*')
           .eq('case_id', caseId)
           .not('forensic_match_target', 'is', null),
         supabase.from('suspects').select('name').eq('case_id', caseId),
+        supabase
+          .from('clues')
+          .select('id, name, description, forensic_method, forensic_hint')
+          .eq('case_id', caseId),
         loadProgress(caseId),
       ]);
 
       let loadedTasks: LabTask[] = DEFAULT_TASKS;
       if (data && data.length > 0) {
         loadedTasks = data.map((row: any, idx: number) => {
-          const modeInfo = LAB_MODES[idx % LAB_MODES.length];
+          const modeInfo =
+            LAB_MODES.find((mode) => mode.mode === row.forensic_method) ||
+            LAB_MODES[idx % LAB_MODES.length];
           return {
             id: row.id,
             mode: modeInfo.mode,
-            tabLabel: `${modeInfo.label} #${idx + 1}`,
+            tabLabel: modeInfo.label,
             sampleName: row.name || 'Mẫu vật chưa rõ',
+            forensicHint: row.forensic_hint || null,
             targetName: row.forensic_match_target || 'Chưa xác định',
             matchPercent:
               typeof row.forensic_match_percent === 'number'
@@ -121,6 +135,18 @@ export default function ForensicLabPage() {
         ]),
       ];
       setCandidateNames(names);
+      const evidence = (allClues || []).map((clue) => ({
+        id: clue.id,
+        label: `${clue.name || 'Vật chứng'} — ${clue.forensic_hint || clue.description || 'Không có mô tả.'}`,
+      }));
+      setEvidenceOptions(
+        evidence.length > 0
+          ? evidence
+          : DEFAULT_TASKS.map((task) => ({
+              id: task.id,
+              label: `${task.sampleName} — Mẫu vật đang được phân tích.`,
+            }))
+      );
 
       const scanned = p.scanned_clues || [];
       setCompletedIds(scanned);
@@ -246,6 +272,9 @@ export default function ForensicLabPage() {
             targetName={activeTask.targetName}
             matchPercent={activeTask.matchPercent}
             candidateNames={candidateNames}
+            evidenceOptions={evidenceOptions}
+            forensicHint={activeTask.forensicHint}
+            correctEvidenceId={activeTask.id}
             alreadyDone={completedIds.includes(activeTask.id)}
             onComplete={() => handleComplete(activeTask.id)}
           />

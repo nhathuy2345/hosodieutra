@@ -98,7 +98,9 @@ export default function EvidenceBoardPage() {
     to: string;
     expectedLabel: string;
     options: string[];
+    supportingClueIds: string[];
   } | null>(null);
+  const [selectedLinkLabel, setSelectedLinkLabel] = useState('');
   const [boardCompleted, setBoardCompleted] = useState(false);
   const [incorrectAttempts, setIncorrectAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{
@@ -171,7 +173,12 @@ export default function EvidenceBoardPage() {
       if (p.board_links && p.board_links.length > 0) {
         const mapped = p.board_links.map((l) => {
           const match = findMatchingLink(l.from, l.to, activeLinks);
-          return { from: l.from, to: l.to, label: l.label || match?.link_label };
+          return {
+            from: l.from,
+            to: l.to,
+            label: l.label || match?.link_label,
+            supportingClueId: l.supporting_clue_id,
+          };
         });
         setConnections(mapped);
         if (mapped.length >= activeLinks.length) {
@@ -225,7 +232,16 @@ export default function EvidenceBoardPage() {
         const j = Math.floor(Math.random() * (i + 1));
         [options[i], options[j]] = [options[j], options[i]];
       }
-      setPendingLink({ from: selectedId, to: id, expectedLabel, options });
+      setPendingLink({
+        from: selectedId,
+        to: id,
+        expectedLabel,
+        options,
+        supportingClueIds: [selectedId, id].filter((nodeId) =>
+          nodes.some((node) => node.id === nodeId && node.type === 'clue')
+        ),
+      });
+      setSelectedLinkLabel('');
       setFeedback(null);
     } else {
       setFeedback({
@@ -240,6 +256,7 @@ export default function EvidenceBoardPage() {
   const handleConfirmLink = async (selectedLabel: string) => {
     if (!pendingLink) return;
     if (selectedLabel !== pendingLink.expectedLabel) {
+      setSelectedLinkLabel('');
       setIncorrectAttempts((attempts) => attempts + 1);
       setFeedback({
         type: 'error',
@@ -247,24 +264,36 @@ export default function EvidenceBoardPage() {
       });
       return;
     }
+    setSelectedLinkLabel(selectedLabel);
+  };
+
+  const handleConfirmEvidence = async (supportingClueId: string) => {
+    if (
+      !pendingLink ||
+      selectedLinkLabel !== pendingLink.expectedLabel ||
+      !pendingLink.supportingClueIds.includes(supportingClueId)
+    ) return;
 
     const updated: BoardConnection[] = [
       ...connections,
       {
         from: pendingLink.from,
         to: pendingLink.to,
-        label: pendingLink.expectedLabel,
+        label: selectedLinkLabel,
+        supportingClueId,
       },
     ];
     setConnections(updated);
     setPendingLink(null);
+    setSelectedLinkLabel('');
     localStorage.setItem(`board_${caseId}`, JSON.stringify(updated));
 
     await saveProgress(caseId, {
-      board_links: updated.map(({ from, to, label }) => ({
+      board_links: updated.map(({ from, to, label, supportingClueId }) => ({
         from,
         to,
         label: label || undefined,
+        supporting_clue_id: supportingClueId,
       })),
     });
 
@@ -291,6 +320,7 @@ export default function EvidenceBoardPage() {
     setConnections([]);
     setSelectedId(null);
     setPendingLink(null);
+    setSelectedLinkLabel('');
     setBoardCompleted(false);
     setIncorrectAttempts(0);
     setFeedback(null);
@@ -379,15 +409,41 @@ export default function EvidenceBoardPage() {
                 key={option}
                 type="button"
                 onClick={() => handleConfirmLink(option)}
-                className="rounded-lg border border-slate-700 bg-slate-950/80 px-3 py-2.5 text-left text-xs font-semibold text-slate-200 transition hover:border-amber-400 hover:bg-amber-500/10"
+                className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${
+                  selectedLinkLabel === option
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                    : 'border-slate-700 bg-slate-950/80 text-slate-200 hover:border-amber-400 hover:bg-amber-500/10'
+                }`}
               >
                 {option}
               </button>
             ))}
           </div>
+          {selectedLinkLabel === pendingLink.expectedLabel && (
+            <div className="space-y-2 border-t border-slate-700 pt-3">
+              <div className="text-xs font-bold text-slate-200">
+                Vật chứng nào trực tiếp hỗ trợ mối liên hệ này?
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {pendingLink.supportingClueIds.map((clueId) => (
+                  <button
+                    key={clueId}
+                    type="button"
+                    onClick={() => handleConfirmEvidence(clueId)}
+                    className="rounded-lg border border-cyan-500/40 bg-cyan-950/40 px-3 py-2 text-xs font-semibold text-cyan-100 transition hover:border-cyan-300"
+                  >
+                    {nodes.find((node) => node.id === clueId)?.label || clueId}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <button
             type="button"
-            onClick={() => setPendingLink(null)}
+            onClick={() => {
+              setPendingLink(null);
+              setSelectedLinkLabel('');
+            }}
             className="text-xs font-semibold text-slate-400 underline underline-offset-2 hover:text-white"
           >
             Hủy suy luận

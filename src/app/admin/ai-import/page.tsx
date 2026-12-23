@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { getForensicMethodLabel } from '@/lib/types';
 import { GlassCard } from '@/components/ui/GlassCard';
 
 interface ParsedCaseData {
@@ -50,6 +51,8 @@ interface ParsedCaseData {
     requires_uv: boolean;
     forensic_match_target: string | null;
     forensic_match_percent: number | null;
+    forensic_method: 'fingerprint' | 'dna' | 'chemical' | null;
+    forensic_hint: string | null;
   }[];
   clue_links: {
     from_clue_id: string;
@@ -435,6 +438,12 @@ export default function AdminAiImportPage() {
                       {clue.forensic_match_target && (
                         <div className="mt-2 text-[11px] text-violet-300">
                           Đối chiếu pháp y: {clue.forensic_match_target}
+                        </div>
+                      )}
+                      {(clue.forensic_method || clue.forensic_hint) && (
+                        <div className="mt-2 text-[11px] text-cyan-200">
+                          Pháp y: {getForensicMethodLabel(clue.forensic_method) || 'chưa chọn phương pháp'}
+                          {clue.forensic_hint ? ` — ${clue.forensic_hint}` : ''}
                         </div>
                       )}
                     </article>

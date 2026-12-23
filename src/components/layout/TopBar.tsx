@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
   Mail,
@@ -16,6 +16,10 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AudioToggle } from '@/components/audio/AmbientAudio';
+import {
+  ANNOUNCEMENT_TYPE_LABELS,
+  PublicAnnouncement,
+} from '@/lib/announcements';
 import {
   getOrCreatePlayerId,
   loadProfile,
@@ -51,6 +55,28 @@ export function TopBar() {
   const [accountError, setAccountError] = useState<string | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
   const [mailError, setMailError] = useState<string | null>(null);
+  const [announcements, setAnnouncements] = useState<PublicAnnouncement[]>([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(false);
+  const [announcementsError, setAnnouncementsError] = useState('');
+
+  const loadAnnouncements = useCallback(async () => {
+    setAnnouncementsLoading(true);
+    setAnnouncementsError('');
+    try {
+      const response = await fetch('/api/announcements', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) {
+        setAnnouncementsError(result.error || 'Không tải được thông báo.');
+        return;
+      }
+      setAnnouncements(result.announcements || []);
+    } catch (error) {
+      console.error('Không thể tải thông báo:', error);
+      setAnnouncementsError('Không thể kết nối để tải thông báo.');
+    } finally {
+      setAnnouncementsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -88,6 +114,10 @@ export function TopBar() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    void loadAnnouncements();
+  }, [loadAnnouncements]);
 
   useEffect(() => {
     const handleProfileUpdated = (event: Event) => {
@@ -282,11 +312,20 @@ export function TopBar() {
             </button>
             <button
               type="button"
-              onClick={() => setModal('bell')}
-              title="Thông báo"
-              className="rounded-lg p-1.5 transition hover:bg-slate-800 hover:text-amber-300"
+              onClick={() => {
+                setModal('bell');
+                void loadAnnouncements();
+              }}
+              aria-label={`Thông báo${announcements.length ? `, ${announcements.length} mục đang hiển thị` : ''}`}
+              title="Thông báo cập nhật và sự kiện"
+              className="relative rounded-lg p-1.5 transition hover:bg-slate-800 hover:text-amber-300"
             >
               <Bell className="h-4 w-4" />
+              {announcements.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white">
+                  {announcements.length > 9 ? '9+' : announcements.length}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -583,10 +622,38 @@ export function TopBar() {
             )}
 
             {modal === 'bell' && (
-              <div className="space-y-2 text-xs text-slate-300">
-                <div className="rounded-lg border border-slate-700 bg-slate-950/60 p-3">
-                  Vụ án <strong className="text-amber-300">VA-001: Án mạng ở Bến Cảng</strong> đã sẵn sàng điều tra.
-                </div>
+              <div className="space-y-3 text-xs text-slate-300">
+                {announcementsLoading ? (
+                  <p className="py-6 text-center text-slate-400">Đang tải thông báo...</p>
+                ) : announcementsError ? (
+                  <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 p-3 text-rose-200">
+                    {announcementsError}
+                  </p>
+                ) : announcements.length === 0 ? (
+                  <p className="py-6 text-center text-slate-400">
+                    Hiện chưa có cập nhật hoặc sự kiện nào.
+                  </p>
+                ) : (
+                  announcements.map((announcement) => (
+                    <article
+                      key={announcement.id}
+                      className="rounded-xl border border-slate-700 bg-slate-950/60 p-4"
+                    >
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded border border-cyan-400/20 bg-cyan-400/10 px-2 py-1 text-[10px] font-bold text-cyan-200">
+                          {ANNOUNCEMENT_TYPE_LABELS[announcement.type]}
+                        </span>
+                        <time className="text-[10px] text-slate-500">
+                          {new Date(announcement.starts_at).toLocaleString('vi-VN')}
+                        </time>
+                      </div>
+                      <h4 className="font-black text-amber-200">{announcement.title}</h4>
+                      <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-300">
+                        {announcement.message}
+                      </p>
+                    </article>
+                  ))
+                )}
               </div>
             )}
           </section>

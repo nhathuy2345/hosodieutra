@@ -41,6 +41,21 @@ export interface ClueItem {
   requires_uv: boolean;
   forensic_match_target: string | null;
   forensic_match_percent: number | null;
+  forensic_method?: 'fingerprint' | 'dna' | 'chemical' | null;
+  forensic_hint?: string | null;
+}
+
+export const FORENSIC_METHOD_LABELS = {
+  fingerprint: 'Đối chiếu dấu vân tay',
+  dna: 'Xét nghiệm ADN',
+  chemical: 'Phân tích thành phần hóa học',
+} as const;
+
+export function getForensicMethodLabel(method?: string | null) {
+  if (method === 'fingerprint' || method === 'dna' || method === 'chemical') {
+    return FORENSIC_METHOD_LABELS[method];
+  }
+  return null;
 }
 
 export interface ClueLinkItem {

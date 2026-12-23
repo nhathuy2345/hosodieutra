@@ -30,6 +30,11 @@ import { History } from 'lucide-react';
 import CaseArchiveBook from '@/components/CaseArchiveBook';
 import { loadCaseArchiveData } from '@/lib/case-archive';
 import type { CaseArchiveData } from '@/lib/case-archive';
+import {
+  loadNextInvestigationStep,
+  InvestigationStep,
+} from '@/lib/case-flow';
+import { PlayerProgress } from '@/lib/progress';
 const FALLBACK_CASES: CaseItem[] = [
   {
     id: 'VA-001',
@@ -81,6 +86,8 @@ export default function HomePage() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveLoadingCaseId, setArchiveLoadingCaseId] = useState<string | null>(null);
   const [archiveError, setArchiveError] = useState('');
+  const [nextStep, setNextStep] = useState<InvestigationStep | null>(null);
+  const [nextStepError, setNextStepError] = useState('');
 
   useEffect(() => {
     async function initHome() {
@@ -110,6 +117,39 @@ export default function HomePage() {
 
     initHome();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setNextStep(null);
+    setNextStepError('');
+    const refreshNextStep = (progress?: PlayerProgress) => {
+      void loadNextInvestigationStep(activeCaseId, progress)
+        .then((step) => {
+          if (!active) return;
+          setNextStep(step);
+          setNextStepError('');
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          setNextStepError(
+            error instanceof Error
+              ? error.message
+              : 'Không thể xác định bước điều tra tiếp theo.'
+          );
+        });
+    };
+    const handleProgressUpdate = (event: Event) => {
+      const progress = (event as CustomEvent<PlayerProgress>).detail;
+      if (progress?.case_id === activeCaseId) refreshNextStep(progress);
+    };
+
+    refreshNextStep();
+    window.addEventListener('case-progress-updated', handleProgressUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('case-progress-updated', handleProgressUpdate);
+    };
+  }, [activeCaseId]);
 
   // Tải Case Log khi mở Sổ tay hoặc đổi vụ án
   useEffect(() => {
@@ -220,24 +260,28 @@ export default function HomePage() {
       sub: 'EVIDENCE BOARD',
       href: `/case/${activeCase.id}/board`,
       icon: Network,
+      stepKey: 'board' as const,
     },
     {
       label: 'HỒ SƠ NGHI PHẠM',
       sub: 'SUSPECT FILES',
       href: `/case/${activeCase.id}/interrogate`,
       icon: FileSearch,
+      stepKey: 'interrogate' as const,
     },
     {
       label: 'PHÒNG PHÁP Y',
       sub: 'FORENSIC LAB',
       href: `/case/${activeCase.id}/lab`,
       icon: Microscope,
+      stepKey: 'lab' as const,
     },
     {
       label: 'TÁI HIỆN VỤ ÁN',
       sub: 'CRIME TIMELINE',
       href: `/case/${activeCase.id}/timeline`,
       icon: History,
+      stepKey: 'timeline' as const,
     },
   ];
 
@@ -325,7 +369,7 @@ export default function HomePage() {
           {/* Cột Phải: Nút Bắt đầu & Lưới 6 chức năng */}
           <div className="space-y-5 lg:col-span-7">
             <Link
-              href={`/case/${activeCase.id}/scene`}
+              href={nextStep?.href || `/case/${activeCase.id}/scene`}
               className="group relative flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-amber-300/35 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-slate-950/95 p-4 shadow-xl shadow-black/30 transition hover:border-amber-300/70 hover:shadow-amber-950/30 sm:gap-5 sm:p-6"
             >
               <span className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-gradient-to-b from-amber-300 to-amber-600" />
@@ -334,13 +378,13 @@ export default function HomePage() {
               </div>
               <div className="min-w-0 flex-1 text-left">
                 <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/80">
-                  Hồ sơ đang mở
+                  {nextStep ? 'BƯỚC ĐỀ XUẤT' : 'Hồ sơ đang mở'}
                 </div>
                 <div className="mt-1 text-lg font-black uppercase tracking-wide text-white sm:text-2xl">
-                  Vào hiện trường
+                  {nextStep?.label || 'Vào hiện trường'}
                 </div>
                 <div className="mt-1 truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-xs">
-                  {activeCase.subtitle || 'Chương 1: Khởi đầu điều tra'}
+                  {nextStep?.description || activeCase.subtitle || 'Chương 1: Khởi đầu điều tra'}
                 </div>
               </div>
               <ArrowRight className="h-5 w-5 shrink-0 text-amber-300 transition group-hover:translate-x-1" />
@@ -367,10 +411,21 @@ export default function HomePage() {
                   <Link
                     key={item.label}
                     href={item.href}
-                    className="group flex min-h-32 flex-col justify-between rounded-xl border border-slate-700/80 bg-slate-950/75 p-3.5 shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-slate-900/90 sm:p-4"
+                    className={`group flex min-h-32 flex-col justify-between rounded-xl border bg-slate-950/75 p-3.5 shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-slate-900/90 sm:p-4 ${
+                      item.stepKey && nextStep?.key === item.stepKey
+                        ? 'border-amber-400/70 ring-1 ring-amber-400/30'
+                        : 'border-slate-700/80'
+                    }`}
                   >
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200 transition group-hover:border-amber-400/40 group-hover:bg-amber-400/15">
-                      <Icon className="h-5 w-5 transition group-hover:scale-110" />
+                    <div className="flex w-full items-center justify-between">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200 transition group-hover:border-amber-400/40 group-hover:bg-amber-400/15">
+                        <Icon className="h-5 w-5 transition group-hover:scale-110" />
+                      </div>
+                      {item.stepKey && nextStep?.key === item.stepKey && (
+                        <span className="rounded-full bg-amber-400/15 px-2 py-1 text-[9px] font-black text-amber-200">
+                          TIẾP THEO
+                        </span>
+                      )}
                     </div>
                     <div className="mt-5">
                       <div className="text-[11px] font-bold tracking-wide text-slate-100 sm:text-xs">
@@ -403,6 +458,11 @@ export default function HomePage() {
                 </div>
               </button>
             </div>
+            {nextStepError && (
+              <p role="status" className="text-xs text-amber-200/80">
+                {nextStepError}
+              </p>
+            )}
           </div>
         </section>
 

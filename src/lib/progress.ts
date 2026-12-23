@@ -5,8 +5,14 @@ export interface PlayerProgress {
   case_id: string;
   found_clues: string[];
   scanned_clues: string[];
-  board_links: { from: string; to: string; label?: string }[];
+  board_links: {
+    from: string;
+    to: string;
+    label?: string;
+    supporting_clue_id?: string;
+  }[];
   stress_level: number;
+  verdict_stress: number;
   timeline_done: boolean;
   progress_percent: number;
   is_solved: boolean;
@@ -61,6 +67,7 @@ export async function loadProgress(caseId: string): Promise<PlayerProgress> {
     scanned_clues: [],
     board_links: [],
     stress_level: 0,
+    verdict_stress: 0,
     timeline_done: false,
     progress_percent: 0,
     is_solved: false,

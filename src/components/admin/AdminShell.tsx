@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3,
+  Bell,
   Database,
   ExternalLink,
   FolderKanban,
@@ -17,6 +18,7 @@ import {
 const navigation = [
   { href: '/admin', label: 'Hồ sơ vụ án', icon: FolderKanban },
   { href: '/admin/accounts', label: 'Tài khoản', icon: Users },
+  { href: '/admin/announcements', label: 'Thông báo & sự kiện', icon: Bell },
   { href: '/admin/music', label: 'Âm thanh', icon: Music2 },
   { href: '/admin/system', label: 'Dữ liệu hệ thống', icon: Database },
   { href: '/admin/ai-import', label: 'Nhập vụ án bằng AI', icon: Sparkles },

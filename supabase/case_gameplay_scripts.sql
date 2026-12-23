@@ -41,28 +41,31 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.clues (
   id, case_id, location_id, name, description, image_url, hotspot_x, hotspot_y,
-  requires_uv, forensic_match_target, forensic_match_percent
+  requires_uv, forensic_match_target, forensic_match_percent, forensic_method, forensic_hint
 )
 VALUES
   (
     'clue_watch', 'VA-001', 'loc-warehouse', 'Đồng hồ bỏ túi bị vỡ',
     'Kim đồng hồ dừng ở 23:15; dấu vân tay liên hệ với Trần Hùng.',
-    '/images/clues/watch.jpg', 52, 78, FALSE, 'Trần Hùng', 98.6
+    '/images/clues/watch.jpg', 52, 78, FALSE, 'Trần Hùng', 98.6,
+    'fingerprint', 'Dấu vân tay còn lại trên mặt đồng hồ có thể được đối chiếu.'
   ),
   (
     'clue_mud_print', 'VA-001', 'loc-warehouse', 'Vết giày bùn',
     'Dấu đế giày cỡ 42 dẫn từ cửa sau vào khu kho.',
-    '/images/clues/mud-print.jpg', 32, 74, FALSE, 'Trần Hùng', NULL
+    '/images/clues/mud-print.jpg', 32, 74, FALSE, 'Trần Hùng', NULL,
+    'chemical', 'Lấy mẫu bùn bám trên đế giày để phân tích thành phần đất.'
   ),
   (
     'clue_key', 'VA-001', 'loc-warehouse', 'Chìa khóa vạn năng',
     'Chìa khóa mở được cửa sau và các khu vực bị khóa trên bản đồ.',
-    '/images/clues/key.jpg', 82, 45, FALSE, NULL, NULL
+    '/images/clues/key.jpg', 82, 45, FALSE, NULL, NULL, NULL, NULL
   ),
   (
     'clue_blood', 'VA-001', 'loc-warehouse', 'Vết máu khô',
     'Vết máu khô được phát hiện cạnh thùng gỗ số 4 dưới đèn UV.',
-    '/images/clues/blood.jpg', 68, 64, TRUE, 'Lê Minh', NULL
+    '/images/clues/blood.jpg', 68, 64, TRUE, 'Lê Minh', NULL,
+    'dna', 'Có thể lấy mẫu sinh học từ vết máu để xét nghiệm ADN.'
   )
 ON CONFLICT (id) DO NOTHING;
 

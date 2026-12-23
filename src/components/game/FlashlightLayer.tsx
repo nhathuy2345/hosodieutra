@@ -4,24 +4,42 @@ import React, { useState } from 'react';
 
 export type LightMode = 'NORMAL' | 'FLASHLIGHT' | 'UV';
 
+export interface LightPosition {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface FlashlightLayerProps {
   mode: LightMode;
   children: React.ReactNode;
   className?: string;
+  onLightPositionChange?: (position: LightPosition) => void;
 }
 
 export function FlashlightLayer({
   mode,
   children,
   className = '',
+  onLightPositionChange,
 }: FlashlightLayerProps) {
   const [pos, setPos] = useState({ x: 50, y: 50 });
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const updateLightPosition = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setPos({ x, y });
+    const position = {
+      x: Math.max(0, Math.min(100, x)),
+      y: Math.max(0, Math.min(100, y)),
+    };
+    setPos(position);
+    onLightPositionChange?.({
+      ...position,
+      width: rect.width,
+      height: rect.height,
+    });
   };
 
   const getOverlayStyle = (): React.CSSProperties => {
@@ -40,8 +58,9 @@ export function FlashlightLayer({
 
   return (
     <div
-      onMouseMove={handleMouseMove}
-      className={`relative overflow-hidden ${className}`}
+      onPointerMove={updateLightPosition}
+      onPointerDown={updateLightPosition}
+      className={`relative overflow-hidden ${mode === 'NORMAL' ? 'touch-pan-y' : 'touch-none'} ${className}`}
     >
       {children}
 

@@ -15,6 +15,7 @@ export interface BoardConnection {
   from: string;
   to: string;
   label?: string | null;
+  supportingClueId?: string;
 }
 
 interface RedStringBoardProps {
@@ -132,6 +133,9 @@ export function RedStringBoard({
 
         const midX = (from.x + to.x) / 2;
         const midY = (from.y + to.y) / 2 - 4;
+        const supportingClue = conn.supportingClueId
+          ? getNode(conn.supportingClueId)
+          : undefined;
 
         return (
           <div
@@ -144,6 +148,11 @@ export function RedStringBoard({
             className="pointer-events-none absolute z-30 -rotate-2 rounded-sm border border-amber-400/70 bg-[#fef3c7] px-2.5 py-1 text-[11px] font-bold text-slate-900 shadow-lg"
           >
             {conn.label}
+            {supportingClue && (
+              <span className="mt-1 block border-t border-amber-900/20 pt-1 text-[9px] font-semibold">
+                Vật chứng: {supportingClue.label}
+              </span>
+            )}
           </div>
         );
       })}

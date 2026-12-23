@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { CheckCircle2, Gavel, RotateCcw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { GlassCard } from '@/components/ui/GlassCard';
-import { getOrCreatePlayerId, loadProgress } from '@/lib/progress';
+import { getOrCreatePlayerId, loadProgress, saveProgress } from '@/lib/progress';
 
 interface Suspect {
   id: string;
@@ -36,6 +36,7 @@ export default function VerdictPage() {
   const [selectedSuspectId, setSelectedSuspectId] = useState('');
   const [selectedClueIds, setSelectedClueIds] = useState<string[]>([]);
   const [result, setResult] = useState<VerdictResult | null>(null);
+  const [verdictStress, setVerdictStress] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -66,6 +67,7 @@ export default function VerdictPage() {
         setSuspects((suspectResult.data || []) as Suspect[]);
         setClues((clueResult.data || []) as Clue[]);
         setFoundClueIds(progress.found_clues || []);
+        setVerdictStress(progress.verdict_stress || 0);
         const previous = localStorage.getItem(`case_verdict_${caseId}_${playerId}`);
         if (previous) {
           try {
@@ -146,6 +148,10 @@ export default function VerdictPage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Không thể xác nhận kết luận.');
       setResult(payload as VerdictResult);
+      if (typeof payload.verdictStress === 'number') {
+        setVerdictStress(payload.verdictStress);
+        await saveProgress(caseId, { verdict_stress: payload.verdictStress });
+      }
       localStorage.setItem(
         `case_verdict_${caseId}_${getOrCreatePlayerId()}`,
         JSON.stringify(payload)
@@ -184,6 +190,19 @@ export default function VerdictPage() {
           Chọn người chịu trách nhiệm và những chứng cứ bạn sẽ trình bày. Điểm số
           tính cả liên kết đã xác nhận, lời khai đã mở và trục thời gian.
         </p>
+        <div className="mt-3 flex items-center gap-3 rounded-lg border border-rose-500/25 bg-rose-950/20 px-3 py-2 text-xs">
+          <span className="font-bold text-rose-200">Áp lực điều tra</span>
+          <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
+            <span
+              className="block h-full rounded-full bg-rose-500 transition-all"
+              style={{ width: `${verdictStress}%` }}
+            />
+          </span>
+          <span className="font-black text-rose-200">{verdictStress}/100</span>
+          <span className="hidden text-slate-400 sm:inline">
+            Kết luận chưa đủ căn cứ làm giảm tối đa 10 điểm.
+          </span>
+        </div>
       </header>
 
       {!suspects.length ? (

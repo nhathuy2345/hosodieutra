@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { getForensicMethodLabel } from '@/lib/types';
 import { ClueItem, ClueLinkItem, LocationItem } from '@/lib/types';
 import { loadCaseArchiveData } from '@/lib/case-archive';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -134,12 +135,16 @@ export default function AdminCaseDetailPage() {
     hotspot_x: 50,
     hotspot_y: 50,
     requires_uv: false,
+    forensic_method: '',
+    forensic_hint: '',
   });
 
   // State sửa nhanh ảnh & mô tả cho manh mối đã có
   const [editingClueId, setEditingClueId] = useState<string | null>(null);
   const [editClueUrl, setEditClueUrl] = useState('');
   const [editClueDesc, setEditClueDesc] = useState('');
+  const [editClueMethod, setEditClueMethod] = useState('');
+  const [editClueHint, setEditClueHint] = useState('');
 
   // Form thêm nghi phạm
   const [suspectForm, setSuspectForm] = useState({
@@ -436,6 +441,8 @@ export default function AdminCaseDetailPage() {
                 requires_uv,
                 forensic_match_target,
                 forensic_match_percent,
+                forensic_method,
+                forensic_hint,
               }) => ({
                 id,
                 location_id,
@@ -444,6 +451,8 @@ export default function AdminCaseDetailPage() {
                 requires_uv,
                 forensic_match_target,
                 forensic_match_percent,
+                forensic_method,
+                forensic_hint,
               })
             ),
             suspects: suspects.map(({ name, role, motive, alibi }) => ({
@@ -543,6 +552,8 @@ export default function AdminCaseDetailPage() {
       hotspot_x: clueForm.hotspot_x,
       hotspot_y: clueForm.hotspot_y,
       requires_uv: clueForm.requires_uv,
+      forensic_method: clueForm.forensic_method || null,
+      forensic_hint: clueForm.forensic_hint.trim() || null,
       forensic_match_target: null,
       forensic_match_percent: null,
     });
@@ -559,6 +570,8 @@ export default function AdminCaseDetailPage() {
       hotspot_x: 50,
       hotspot_y: 50,
       requires_uv: false,
+      forensic_method: '',
+      forensic_hint: '',
     });
     loadData();
   };
@@ -572,6 +585,8 @@ export default function AdminCaseDetailPage() {
     setEditingClueId(clue.id);
     setEditClueUrl(clue.image_url || '');
     setEditClueDesc(clue.description || '');
+    setEditClueMethod(clue.forensic_method || '');
+    setEditClueHint(clue.forensic_hint || '');
   };
 
   const handleSaveEditClue = async (id: string) => {
@@ -580,6 +595,8 @@ export default function AdminCaseDetailPage() {
       .update({
         image_url: editClueUrl.trim() || null,
         description: editClueDesc.trim() || null,
+        forensic_method: editClueMethod || null,
+        forensic_hint: editClueHint.trim() || null,
       })
       .eq('id', id);
 
@@ -1208,6 +1225,29 @@ export default function AdminCaseDetailPage() {
                 }
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs md:col-span-2"
               />
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <select
+                aria-label="Loại xét nghiệm pháp y"
+                value={clueForm.forensic_method}
+                onChange={(e) =>
+                  setClueForm({ ...clueForm, forensic_method: e.target.value })
+                }
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs"
+              >
+                <option value="">-- Chưa xác định xét nghiệm --</option>
+                <option value="fingerprint">Đối chiếu dấu vân tay</option>
+                <option value="dna">Xét nghiệm ADN</option>
+                <option value="chemical">Phân tích thành phần hóa học</option>
+              </select>
+              <input
+                placeholder="Gợi ý: đặc điểm mẫu cần phân tích"
+                value={clueForm.forensic_hint}
+                onChange={(e) =>
+                  setClueForm({ ...clueForm, forensic_hint: e.target.value })
+                }
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs"
+              />
               <button
                 type="submit"
                 className="flex items-center justify-center gap-1 rounded-lg bg-amber-500 px-3 py-2 text-xs font-black uppercase text-slate-950 hover:bg-amber-400"
@@ -1246,6 +1286,12 @@ export default function AdminCaseDetailPage() {
                             {clue.description}
                           </div>
                         )}
+                        {!isEditing && (clue.forensic_method || clue.forensic_hint) && (
+                          <div className="text-[11px] text-cyan-300">
+                            Pháp y: {getForensicMethodLabel(clue.forensic_method) || 'chưa chọn phương pháp'}
+                            {clue.forensic_hint ? ` — ${clue.forensic_hint}` : ''}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1254,7 +1300,7 @@ export default function AdminCaseDetailPage() {
                         <button
                           type="button"
                           onClick={() => handleStartEditClue(clue)}
-                          title="Sửa ảnh & mô tả"
+                          title="Sửa ảnh, mô tả & hướng dẫn pháp y"
                           className="rounded p-1 text-amber-400 hover:bg-slate-800 hover:text-amber-300"
                         >
                           <Pencil className="h-4 w-4" />
@@ -1301,6 +1347,23 @@ export default function AdminCaseDetailPage() {
                         placeholder="Mô tả vật chứng"
                         value={editClueDesc}
                         onChange={(e) => setEditClueDesc(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                      />
+                      <select
+                        aria-label="Loại xét nghiệm pháp y"
+                        value={editClueMethod}
+                        onChange={(e) => setEditClueMethod(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                      >
+                        <option value="">-- Chưa xác định xét nghiệm --</option>
+                        <option value="fingerprint">Đối chiếu dấu vân tay</option>
+                        <option value="dna">Xét nghiệm ADN</option>
+                        <option value="chemical">Phân tích thành phần hóa học</option>
+                      </select>
+                      <input
+                        placeholder="Gợi ý pháp y (đặc điểm mẫu cần phân tích)"
+                        value={editClueHint}
+                        onChange={(e) => setEditClueHint(e.target.value)}
                         className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
                       />
                     </div>

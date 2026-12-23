@@ -12,8 +12,16 @@ import {
   MapPin,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { ClueItem, LocationItem } from '@/lib/types';
-import { FlashlightLayer, LightMode } from '@/components/game/FlashlightLayer';
+import {
+  ClueItem,
+  getForensicMethodLabel,
+  LocationItem,
+} from '@/lib/types';
+import {
+  FlashlightLayer,
+  LightMode,
+  LightPosition,
+} from '@/components/game/FlashlightLayer';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { useAmbientAudio } from '@/components/audio/AmbientAudio';
 import {
@@ -43,6 +51,8 @@ const FALLBACK_CLUES: ClueItem[] = [
     requires_uv: false,
     forensic_match_target: null,
     forensic_match_percent: null,
+    forensic_method: 'chemical',
+    forensic_hint: 'Lấy mẫu bùn bám trên đế giày để phân tích thành phần đất.',
   },
   {
     id: 'clue_watch',
@@ -55,6 +65,8 @@ const FALLBACK_CLUES: ClueItem[] = [
     requires_uv: false,
     forensic_match_target: 'Trần Hùng',
     forensic_match_percent: 98.6,
+    forensic_method: 'fingerprint',
+    forensic_hint: 'Dấu vân tay còn lại trên mặt đồng hồ có thể được đối chiếu.',
   },
   {
     id: 'clue_blood',
@@ -67,6 +79,8 @@ const FALLBACK_CLUES: ClueItem[] = [
     requires_uv: true,
     forensic_match_target: 'Lê Minh',
     forensic_match_percent: 99.4,
+    forensic_method: 'dna',
+    forensic_hint: 'Có thể lấy mẫu sinh học từ vết máu để xét nghiệm ADN.',
   },
   {
     id: 'clue_key',
@@ -79,6 +93,8 @@ const FALLBACK_CLUES: ClueItem[] = [
     requires_uv: false,
     forensic_match_target: null,
     forensic_match_percent: null,
+    forensic_method: null,
+    forensic_hint: null,
   },
 ];
 
@@ -91,6 +107,7 @@ export default function ScenePage() {
   const locParam = searchParams.get('loc') || '';
 
   const [lightMode, setLightMode] = useState<LightMode>('FLASHLIGHT');
+  const [lightPosition, setLightPosition] = useState<LightPosition | null>(null);
   const [locations, setLocations] = useState<LocationItem[]>(FALLBACK_LOCATIONS);
   const [activeLocId, setActiveLocId] = useState<string>('loc-warehouse');
   const [allClues, setAllClues] = useState<ClueItem[]>([]);
@@ -183,6 +200,15 @@ export default function ScenePage() {
   };
 
   const totalFoundAll = allClues.filter((c) => foundIds.includes(c.id)).length;
+  const isClueIlluminated = (clue: ClueItem) => {
+    if (!lightPosition) return false;
+    const clueX = (clue.hotspot_x / 100) * lightPosition.width;
+    const clueY = (clue.hotspot_y / 100) * lightPosition.height;
+    const lightX = (lightPosition.x / 100) * lightPosition.width;
+    const lightY = (lightPosition.y / 100) * lightPosition.height;
+    const revealRadius = lightMode === 'UV' ? 125 : 140;
+    return Math.hypot(clueX - lightX, clueY - lightY) <= revealRadius;
+  };
 
   return (
     <div className="space-y-4">
@@ -193,7 +219,7 @@ export default function ScenePage() {
             {activeLoc?.name || 'Hiện trường vụ án'} • {caseId}
           </h1>
           <p className="text-xs text-slate-400">
-            Tổng tiến độ hiện trường: {totalFoundAll}/{allClues.length} vật chứng (Rê chuột để soi đèn, bật Đèn UV để tìm vết máu ẩn)
+            Tổng tiến độ hiện trường: {totalFoundAll}/{allClues.length} vật chứng (Ở chế độ đèn pin/UV, dấu vết chỉ lộ trong vùng sáng. Đèn sáng hiện toàn cảnh.)
           </p>
         </div>
 
@@ -280,6 +306,7 @@ export default function ScenePage() {
       {/* Khung soi đèn hiện trường */}
       <FlashlightLayer
         mode={lightMode}
+        onLightPositionChange={setLightPosition}
         className="h-[520px] w-full rounded-2xl border border-slate-600/60 bg-slate-950"
       >
         <div
@@ -290,7 +317,9 @@ export default function ScenePage() {
         {currentClues.map((clue) => {
           const isFound = foundIds.includes(clue.id);
           const isHidden = clue.requires_uv && lightMode !== 'UV' && !isFound;
-          if (isHidden) return null;
+          const isLit =
+            isFound || lightMode === 'NORMAL' || isClueIlluminated(clue);
+          if (isHidden || !isLit) return null;
 
           return (
             <button
@@ -340,8 +369,24 @@ export default function ScenePage() {
             </p>
             {inspectedClue.forensic_match_target && (
               <p className="mt-2 text-xs text-cyan-300">
-                Cần gửi mẫu này đến phòng pháp y để đối chiếu.
+                Mẫu này cần được gửi đến phòng pháp y để đối chiếu.
               </p>
+            )}
+            {(inspectedClue.forensic_method || inspectedClue.forensic_hint) && (
+              <div className="mt-3 rounded-lg border border-cyan-500/25 bg-cyan-950/25 p-3 text-xs">
+                <div className="font-black uppercase tracking-wide text-cyan-200">
+                  Gợi ý xử lý tại phòng pháp y
+                </div>
+                {inspectedClue.forensic_method && (
+                  <div className="mt-1 text-cyan-100">
+                    Loại xét nghiệm:{' '}
+                    {getForensicMethodLabel(inspectedClue.forensic_method)}
+                  </div>
+                )}
+                {inspectedClue.forensic_hint && (
+                  <p className="mt-1 text-slate-200">{inspectedClue.forensic_hint}</p>
+                )}
+              </div>
             )}
           </div>
           <button
@@ -361,6 +406,11 @@ export default function ScenePage() {
               Vật chứng: {lastFound.name}
             </div>
             <p className="mt-1 text-sm text-slate-200">{lastFound.description}</p>
+            {lastFound.forensic_hint && (
+              <p className="mt-1 text-xs text-cyan-200">
+                Pháp y: {lastFound.forensic_hint}
+              </p>
+            )}
           </div>
           <span className="rounded-lg bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300">
             ĐÃ LƯU
