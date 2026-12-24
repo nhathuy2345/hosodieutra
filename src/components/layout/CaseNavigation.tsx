@@ -20,6 +20,7 @@ import CaseArchiveBook from '@/components/CaseArchiveBook';
 import { loadCaseArchiveData } from '@/lib/case-archive';
 import type { CaseArchiveData } from '@/lib/case-archive';
 import { loadProgress, PlayerProgress, registerCasePlay } from '@/lib/progress';
+import { supabase } from '@/lib/supabase';
 import {
   InvestigationStep,
   loadNextInvestigationStep,
@@ -42,6 +43,9 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [archiveError, setArchiveError] = useState('');
+  const [isEasyCase, setIsEasyCase] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [databaseGuide, setDatabaseGuide] = useState('');
   const tabs = [
     { label: 'Bản đồ', href: `/case/${caseId}/map`, icon: Map },
     { label: 'Hiện trường', href: `/case/${caseId}/scene`, icon: Search, stepKey: 'scene' },
@@ -52,6 +56,67 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
     { label: 'Kết luận', href: `/case/${caseId}/verdict`, icon: Gavel, stepKey: 'verdict' },
   ];
 
+  const section = pathname.split('/').filter(Boolean).pop() || 'scene';
+  const guideBySection: Record<string, { title: string; steps: string[] }> = {
+    map: {
+      title: 'Cách dùng bản đồ',
+      steps: [
+        'Chọn một địa điểm được đánh dấu trên bản đồ.',
+        'Địa điểm khóa sẽ mở sau khi thu thập đủ manh mối cần thiết.',
+        'Nhấn “Khám nghiệm” để chuyển đến hiện trường.',
+      ],
+    },
+    scene: {
+      title: 'Cách khám nghiệm hiện trường',
+      steps: [
+        'Chọn Đèn sáng để xem toàn cảnh hoặc Đèn pin để soi từng vùng.',
+        'Nút UV chỉ bật khi cần tìm dấu vết ẩn.',
+        'Di chuyển đèn đến dấu vết, đọc mô tả rồi nhấn “Thu thập vật chứng”.',
+      ],
+    },
+    lab: {
+      title: 'Cách dùng phòng pháp y',
+      steps: [
+        'Chọn một mẫu vật ở danh sách bên trái.',
+        'Chọn phương án đối chiếu hoặc vật chứng đúng với mẫu.',
+        'Nhấn nút xác nhận. Khi đủ mọi mẫu, hệ thống chuyển sang bảng manh mối.',
+      ],
+    },
+    board: {
+      title: 'Cách xâu chuỗi manh mối',
+      steps: [
+        'Chọn lần lượt hai thẻ có liên quan.',
+        'Chọn câu giải thích đúng cho mối liên hệ.',
+        'Chọn vật chứng trực tiếp hỗ trợ rồi xác nhận.',
+      ],
+    },
+    interrogate: {
+      title: 'Cách thẩm vấn nghi phạm',
+      steps: [
+        'Chọn một câu hỏi trong danh sách.',
+        'Chọn vật chứng đã thu thập phù hợp với câu hỏi.',
+        'Chọn câu trả lời, lưu ý vật chứng sai có thể làm giảm độ tin cậy.',
+      ],
+    },
+    timeline: {
+      title: 'Cách tái hiện vụ án',
+      steps: [
+        'Sắp xếp các sự kiện theo thứ tự thời gian.',
+        'Nhấn kiểm tra thứ tự sau khi hoàn tất.',
+        'Nếu một mốc chưa mở, chọn vật chứng neo mốc phù hợp rồi thử lại.',
+      ],
+    },
+    verdict: {
+      title: 'Cách đưa ra kết luận',
+      steps: [
+        'Chọn nghi phạm mà vật chứng chỉ ra.',
+        'Chọn các vật chứng dùng để giải thích kết luận.',
+        'Nhấn xác nhận kết quả để xem hệ thống đánh giá.',
+      ],
+    },
+  };
+  const guide = guideBySection[section] || guideBySection.scene;
+
   useEffect(() => {
     activeTabRef.current?.scrollIntoView({
       block: 'nearest',
@@ -59,6 +124,36 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
       behavior: 'smooth',
     });
   }, [pathname]);
+
+  useEffect(() => {
+    let active = true;
+    setShowGuide(false);
+
+    supabase
+      .from('cases')
+      .select('difficulty, briefing_guide')
+      .eq('id', caseId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active) return;
+        const easy = data?.difficulty === 1;
+        setIsEasyCase(easy);
+        setDatabaseGuide(data?.briefing_guide?.trim() || '');
+        if (easy) {
+          const key = `guide_seen_${caseId}_${section}`;
+          if (localStorage.getItem(key) !== 'true') setShowGuide(true);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [caseId, section]);
+
+  const closeGuide = () => {
+    localStorage.setItem(`guide_seen_${caseId}_${section}`, 'true');
+    setShowGuide(false);
+  };
 
   useEffect(() => {
     const nav = navRef.current;
@@ -152,6 +247,15 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
                 <span>{archiveLoading ? 'Đang mở...' : 'ĐỌC LẠI HỒ SƠ VỤ ÁN'}</span>
               </button>
             )}
+            {isEasyCase && (
+              <button
+                type="button"
+                onClick={() => setShowGuide(true)}
+                className="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-2 py-2 text-[9px] font-black uppercase tracking-wide text-cyan-100 transition hover:bg-cyan-400/20 sm:px-3 sm:text-[10px]"
+              >
+                Hướng dẫn
+              </button>
+            )}
             <AudioToggle />
             <div className="rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-amber-200 sm:text-xs">
               Hồ sơ {caseId}
@@ -220,6 +324,57 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
         onClose={() => setArchiveOpen(false)}
         completedAt={archiveCompletedAt}
       />
+    )}
+    {showGuide && isEasyCase && (
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="case-guide-title"
+      >
+        <div className="w-full max-w-lg rounded-2xl border border-cyan-500/40 bg-slate-900 p-5 text-slate-100 shadow-2xl">
+          <div className="border-b border-slate-700 pb-3">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">
+              Hướng dẫn vụ án dễ
+            </p>
+            <h2 id="case-guide-title" className="mt-1 text-lg font-black text-white">
+              {guide.title}
+            </h2>
+          </div>
+          <ol className="mt-4 space-y-2">
+            {guide.steps.map((step, index) => (
+              <li
+                key={step}
+                className="flex gap-3 rounded-lg border border-slate-700 bg-slate-950/70 p-3"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-xs font-black text-cyan-200">
+                  {index + 1}
+                </span>
+                <p className="text-xs leading-relaxed text-slate-200">{step}</p>
+              </li>
+            ))}
+          </ol>
+          {databaseGuide && (
+            <div className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3">
+              <p className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                Ghi chú của vụ án
+              </p>
+              <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-200">
+                {databaseGuide}
+              </p>
+            </div>
+          )}
+          <div className="mt-5 flex justify-end">
+            <button
+              type="button"
+              onClick={closeGuide}
+              className="rounded-lg bg-cyan-400 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-cyan-300"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        </div>
+      </div>
     )}
     </>
   );

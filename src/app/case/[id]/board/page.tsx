@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { ClueLinkItem } from '@/lib/types';
-import { findMatchingLink } from '@/lib/game-helpers';
+import { findMatchingLink, getOrderedClues } from '@/lib/game-helpers';
 import {
   BoardConnection,
   BoardNode,
@@ -152,10 +152,10 @@ export default function EvidenceBoardPage() {
         });
       });
 
-      (clueData || []).forEach((c: any) => {
+      getOrderedClues(clueData || []).forEach((c: any, clueIndex: number) => {
         builtNodes.push({
           id: c.id,
-          label: c.name || 'Chứng cứ',
+          label: `#${clueIndex + 1} ${c.name || 'Chứng cứ'}`,
           sublabel: c.description?.slice(0, 32) || 'Vật chứng thu thập',
           type: 'clue',
           image: c.image_url || undefined,

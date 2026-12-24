@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { ForensicScanner } from '@/components/game/ForensicScanner';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { loadProgress, saveProgress } from '@/lib/progress';
+import { getOrderedClues } from '@/lib/game-helpers';
 
 interface LabTask {
   id: string;
@@ -135,9 +136,9 @@ export default function ForensicLabPage() {
         ]),
       ];
       setCandidateNames(names);
-      const evidence = (allClues || []).map((clue) => ({
+      const evidence = getOrderedClues(allClues || []).map((clue, clueIndex) => ({
         id: clue.id,
-        label: `${clue.name || 'Vật chứng'} — ${clue.forensic_hint || clue.description || 'Không có mô tả.'}`,
+        label: `#${clueIndex + 1} ${clue.name || 'Vật chứng'} — ${clue.forensic_hint || clue.description || 'Không có mô tả.'}`,
       }));
       setEvidenceOptions(
         evidence.length > 0
@@ -234,7 +235,7 @@ export default function ForensicLabPage() {
           <div className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
             Lab Toolbox
           </div>
-          {tasks.map((task) => {
+          {tasks.map((task, taskIndex) => {
             const Icon = task.icon;
             const isActive = activeTask.id === task.id;
             const isDone = completedIds.includes(task.id);
@@ -252,7 +253,7 @@ export default function ForensicLabPage() {
               >
                 <span className="flex items-center gap-2.5 truncate">
                   <Icon className="h-4 w-4 shrink-0 text-cyan-400" />
-                  <span className="truncate">{task.sampleName}</span>
+                  <span className="truncate">#{taskIndex + 1} {task.sampleName}</span>
                 </span>
                 {isDone && (
                   <span className="ml-2 shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">

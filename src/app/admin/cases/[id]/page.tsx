@@ -25,6 +25,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { getForensicMethodLabel } from '@/lib/types';
 import { ClueItem, ClueLinkItem, LocationItem } from '@/lib/types';
+import { getOrderedClues } from '@/lib/game-helpers';
 import { loadCaseArchiveData } from '@/lib/case-archive';
 import { GlassCard } from '@/components/ui/GlassCard';
 
@@ -234,6 +235,7 @@ export default function AdminCaseDetailPage() {
       .update({
         briefing_summary: briefingSummary.trim() || null,
         briefing_guide: briefingGuide.trim() || null,
+        cover_image_url: archiveCoverImage.trim() || null,
       })
       .eq('id', caseId);
 
@@ -798,6 +800,34 @@ export default function AdminCaseDetailPage() {
               />
             </label>
 
+            <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-slate-200">Ảnh bìa vụ án</span>
+                <input
+                  value={archiveCoverImage}
+                  onChange={(event) => setArchiveCoverImage(event.target.value)}
+                  placeholder="/images/case-harbor.jpg hoặc https://..."
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                />
+              </label>
+              <div className="h-28 overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
+                {archiveCoverImage ? (
+                  <img
+                    src={archiveCoverImage}
+                    alt={`Ảnh bìa ${caseTitle || caseId}`}
+                    className="h-full w-full object-cover"
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center px-3 text-center text-[11px] text-slate-500">
+                    Chưa có ảnh bìa
+                  </div>
+                )}
+              </div>
+            </div>
+
             {briefingError && (
               <p role="alert" className="text-xs font-semibold text-rose-300">
                 {briefingError}
@@ -904,6 +934,19 @@ export default function AdminCaseDetailPage() {
                 />
               </label>
             </div>
+
+            {archiveCoverImage && (
+              <div className="overflow-hidden rounded-xl border border-slate-700 bg-slate-950">
+                <img
+                  src={archiveCoverImage}
+                  alt={`Xem trước ảnh bìa ${caseTitle || caseId}`}
+                  className="h-44 w-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
+              </div>
+            )}
 
             <label className="block space-y-1.5">
               <span className="text-xs font-bold text-slate-200">Tên nạn nhân</span>
@@ -1258,7 +1301,7 @@ export default function AdminCaseDetailPage() {
           </form>
 
           <div className="space-y-2">
-            {clues.map((clue: any) => {
+            {getOrderedClues(clues).map((clue: any, clueIndex: number) => {
               const isEditing = editingClueId === clue.id;
               return (
                 <div
@@ -1275,7 +1318,7 @@ export default function AdminCaseDetailPage() {
                         />
                       )}
                       <div>
-                        <span className="font-bold text-amber-300">{clue.id}</span> —{' '}
+                        <span className="font-bold text-amber-300">#{clueIndex + 1} {clue.id}</span> —{' '}
                         <span className="font-semibold text-white">{clue.name}</span>{' '}
                         <span className="text-slate-400">
                           (Vị trí: {clue.hotspot_x}%, {clue.hotspot_y}%)

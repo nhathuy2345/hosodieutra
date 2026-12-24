@@ -29,6 +29,7 @@ import {
   saveProgress,
   claimRewardOnce,
 } from '@/lib/progress';
+import { getClueNumber, getOrderedClues } from '@/lib/game-helpers';
 
 const FALLBACK_LOCATIONS: LocationItem[] = [
   {
@@ -158,8 +159,10 @@ export default function ScenePage() {
   const sceneBg = activeLoc?.scene_bg_url || '/images/scenes/kho-so-4.jpg';
 
   // Lọc vật chứng riêng của hiện trường đang mở
-  const currentClues = allClues.filter(
-    (c) => !c.location_id || c.location_id === activeLocId
+  const currentClues = getOrderedClues(
+    allClues.filter(
+      (c) => !c.location_id || c.location_id === activeLocId
+    )
   );
 
   // Đếm tiến độ theo từng hiện trường
@@ -352,7 +355,10 @@ export default function ScenePage() {
               ) : (
                 <Search className="h-3.5 w-3.5" />
               )}
-              <span>{isFound ? clue.name : clue.requires_uv ? 'Dấu vết UV' : 'Dấu vết'}</span>
+              <span>
+                #{getClueNumber(allClues, clue.id)}{' '}
+                {isFound ? clue.name : clue.requires_uv ? 'Dấu vết UV' : 'Dấu vết'}
+              </span>
             </button>
           );
         })}
@@ -362,7 +368,7 @@ export default function ScenePage() {
         <GlassCard className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
-              Ghi nhận vật chứng: {inspectedClue.name}
+              Ghi nhận vật chứng #{getClueNumber(allClues, inspectedClue.id)}: {inspectedClue.name}
             </div>
             <p className="mt-1 text-sm text-slate-200">
               {inspectedClue.description || 'Chưa có mô tả chi tiết cho vật chứng này.'}
@@ -403,7 +409,7 @@ export default function ScenePage() {
         <GlassCard className="flex items-center justify-between gap-4 p-4">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
-              Vật chứng: {lastFound.name}
+              Vật chứng #{getClueNumber(allClues, lastFound.id)}: {lastFound.name}
             </div>
             <p className="mt-1 text-sm text-slate-200">{lastFound.description}</p>
             {lastFound.forensic_hint && (

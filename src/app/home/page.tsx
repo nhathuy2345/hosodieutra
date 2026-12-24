@@ -553,14 +553,13 @@ export default function HomePage() {
                     detail: 'Suy luận thứ tự sự kiện từ lời khai và vật chứng. Mốc giờ chỉ mở khi xếp đúng.',
                   },
                 ].map((step, index) => {
-                  const Icon = step.icon;
                   return (
                     <li
                       key={step.title}
                       className="flex gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3"
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-amber-300">
-                        <Icon className="h-4 w-4" />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-black text-amber-300">
+                        {index + 1}
                       </span>
                       <div>
                         <div className="text-xs font-bold text-white">

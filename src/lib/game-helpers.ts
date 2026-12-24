@@ -1,5 +1,30 @@
 import { CaseStatus, ClueLinkItem, LocationItem, PlayerProgress } from './types';
 
+interface OrderedClue {
+  id: string;
+  hotspot_x?: number | null;
+  hotspot_y?: number | null;
+}
+
+/**
+ * Sắp xếp manh mối theo vị trí trên hiện trường: từ trên xuống dưới,
+ * sau đó từ trái sang phải. Thứ tự này được dùng thống nhất trên toàn bộ game.
+ */
+export function getOrderedClues<T extends OrderedClue>(clues: T[]): T[] {
+  return [...clues].sort((a, b) => {
+    const yDiff = (a.hotspot_y ?? 0) - (b.hotspot_y ?? 0);
+    if (yDiff !== 0) return yDiff;
+    const xDiff = (a.hotspot_x ?? 0) - (b.hotspot_x ?? 0);
+    if (xDiff !== 0) return xDiff;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+export function getClueNumber<T extends OrderedClue>(clues: T[], clueId: string): number {
+  const index = getOrderedClues(clues).findIndex((clue) => clue.id === clueId);
+  return index >= 0 ? index + 1 : 0;
+}
+
 /**
  * Tính % tiến độ hoàn thành một vụ án dựa trên:
  * - Vật chứng đã tìm thấy (40%)

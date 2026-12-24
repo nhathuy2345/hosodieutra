@@ -370,7 +370,7 @@ function CaseArchivePage({
                       />
                     )}
                     <div className="p-3">
-                      <h3 className="font-bold">{textValue(clue, 'name', 'title') || `Manh mối ${index + 1}`}</h3>
+                      <h3 className="font-bold">#{index + 1} {textValue(clue, 'name', 'title') || `Manh mối ${index + 1}`}</h3>
                       {textValue(clue, 'description', 'details') && (
                         <p className="mt-1 whitespace-pre-line text-sm text-[#75674f]">
                           {textValue(clue, 'description', 'details')}
