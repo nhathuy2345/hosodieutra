@@ -13,6 +13,11 @@ import {
 import { supabase } from '@/lib/supabase';
 import { getForensicMethodLabel } from '@/lib/types';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { SurveillanceConfigEditor } from '@/components/admin/SurveillanceConfigEditor';
+import {
+  parseSurveillanceConfig,
+  SurveillanceConfig,
+} from '@/lib/surveillance';
 
 interface ParsedCaseData {
   case: {
@@ -64,6 +69,7 @@ interface ParsedCaseData {
     title: string;
     correct_order: number;
   }[];
+  surveillance_config?: SurveillanceConfig | null;
 }
 
 export default function AdminAiImportPage() {
@@ -90,9 +96,20 @@ export default function AdminAiImportPage() {
         setLoading(false);
         return;
       }
-      setParsed(data.parsed);
-    } catch {
-      setError('Lỗi kết nối tới server.');
+      const parsedCase = data.parsed as ParsedCaseData;
+      const cameraConfig = parsedCase.surveillance_config
+        ? parseSurveillanceConfig(parsedCase.surveillance_config)
+        : null;
+      if (parsedCase.surveillance_config && !cameraConfig) {
+        throw new Error('AI tạo cấu hình camera chưa hợp lệ. Hãy phân tích lại hồ sơ.');
+      }
+      setParsed({ ...parsedCase, surveillance_config: cameraConfig });
+    } catch (analyzeError) {
+      setError(
+        analyzeError instanceof Error
+          ? analyzeError.message
+          : 'Lỗi kết nối tới server.'
+      );
     }
     setLoading(false);
   };
@@ -104,12 +121,40 @@ export default function AdminAiImportPage() {
 
     try {
       const caseId = parsed.case.id.trim();
+      const surveillanceConfig = parsed.surveillance_config
+        ? parseSurveillanceConfig(parsed.surveillance_config)
+        : null;
+      if (parsed.surveillance_config && !surveillanceConfig) {
+        throw new Error('Cấu hình camera do AI tạo chưa đúng định dạng. Hãy chỉnh lại trước khi lưu.');
+      }
+      const parsedClueIds = new Set(parsed.clues.map(({ id }) => id));
+      if (
+        surveillanceConfig?.cameras.some((camera) =>
+          camera.frames.some(
+            (frame) => frame.clue_id !== null && !parsedClueIds.has(frame.clue_id)
+          )
+        )
+      ) {
+        throw new Error('Một khung hình CCTV đang trỏ tới manh mối không tồn tại.');
+      }
+      const savedSurveillanceConfig = surveillanceConfig
+        ? {
+            cameras: surveillanceConfig.cameras.map((camera) => ({
+              ...camera,
+              frames: camera.frames.map((frame) => ({
+                ...frame,
+                clue_id: frame.clue_id ? `${caseId}_${frame.clue_id}` : null,
+              })),
+            })),
+          }
+        : null;
 
       // 1. Lưu vụ án (cases)
       const { error: caseErr } = await supabase.from('cases').upsert(
         {
           ...parsed.case,
           id: caseId,
+          surveillance_config: savedSurveillanceConfig,
           status: 'PUBLISHED',
           play_count: 0,
         },
@@ -356,6 +401,22 @@ export default function AdminAiImportPage() {
                 </div>
               ))}
             </div>
+
+            <section className="rounded-xl border border-cyan-500/30 bg-slate-950/60 p-4">
+              <SurveillanceConfigEditor
+                config={parsed.surveillance_config || null}
+                clues={parsed.clues.map(({ id, name }) => ({ id, name }))}
+                onChange={(surveillance_config) =>
+                  setParsed({ ...parsed, surveillance_config })
+                }
+              />
+              {parsed.surveillance_config && (
+                <p className="mt-3 text-[11px] text-cyan-200">
+                  AI đã nhận diện nội dung CCTV trong hồ sơ. Kiểm tra mốc thời gian,
+                  ảnh khung hình và manh mối liên kết trước khi lưu.
+                </p>
+              )}
+            </section>
 
             {/* 3. Tóm tắt số lượng */}
             <div className="grid grid-cols-2 gap-3 text-center text-xs sm:grid-cols-4">

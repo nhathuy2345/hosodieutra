@@ -4,9 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   CheckCircle2,
+  Camera,
   Flashlight,
   Sparkles,
-  Sun,
   Search,
   ArrowRight,
   MapPin,
@@ -30,6 +30,11 @@ import {
   claimRewardOnce,
 } from '@/lib/progress';
 import { getClueNumber, getOrderedClues } from '@/lib/game-helpers';
+import { SurveillanceMonitor } from '@/components/game/SurveillanceMonitor';
+import {
+  parseSurveillanceConfig,
+  SurveillanceConfig,
+} from '@/lib/surveillance';
 
 const FALLBACK_LOCATIONS: LocationItem[] = [
   {
@@ -106,6 +111,7 @@ export default function ScenePage() {
   const router = useRouter();
   const caseId = params?.id || 'VA-001';
   const locParam = searchParams.get('loc') || '';
+  const viewParam = searchParams.get('view') || '';
 
   const [lightMode, setLightMode] = useState<LightMode>('FLASHLIGHT');
   const [lightPosition, setLightPosition] = useState<LightPosition | null>(null);
@@ -113,9 +119,19 @@ export default function ScenePage() {
   const [activeLocId, setActiveLocId] = useState<string>('loc-warehouse');
   const [allClues, setAllClues] = useState<ClueItem[]>([]);
   const [foundIds, setFoundIds] = useState<string[]>([]);
+  const [surveillanceConfig, setSurveillanceConfig] =
+    useState<SurveillanceConfig | null>(null);
+  const [surveillanceError, setSurveillanceError] = useState('');
+  const [sceneView, setSceneView] = useState<'scene' | 'cctv'>('scene');
   const [lastFound, setLastFound] = useState<ClueItem | null>(null);
   const [inspectedClue, setInspectedClue] = useState<ClueItem | null>(null);
   const [sceneCompleted, setSceneCompleted] = useState(false);
+
+  useEffect(() => {
+    setSceneView(
+      viewParam === 'cctv' && surveillanceConfig ? 'cctv' : 'scene'
+    );
+  }, [viewParam, surveillanceConfig]);
 
   useEffect(() => {
     loadProgress(caseId).then((p) => {
@@ -129,9 +145,18 @@ export default function ScenePage() {
     });
 
     async function fetchSceneAndClues() {
-      const [{ data: locs }, { data: clueData }] = await Promise.all([
+      const [
+        { data: locs },
+        { data: clueData },
+        { data: caseData, error: caseError },
+      ] = await Promise.all([
         supabase.from('locations').select('*').eq('case_id', caseId),
         supabase.from('clues').select('*').eq('case_id', caseId),
+        supabase
+          .from('cases')
+          .select('surveillance_config')
+          .eq('id', caseId)
+          .maybeSingle(),
       ]);
 
       const loadedLocs: LocationItem[] =
@@ -149,6 +174,31 @@ export default function ScenePage() {
           ? FALLBACK_CLUES
           : [];
       setAllClues(loadedClues);
+
+      if (caseError) {
+        setSurveillanceConfig(null);
+        setSurveillanceError(
+          `Không tải được cấu hình camera: ${caseError.message}`
+        );
+      } else {
+        const rawConfig = caseData?.surveillance_config;
+        const config = rawConfig ? parseSurveillanceConfig(rawConfig) : null;
+        const invalidClueReference = config?.cameras.some((camera) =>
+          camera.frames.some(
+            (frame) =>
+              frame.clue_id !== null &&
+              !loadedClues.some((clue) => clue.id === frame.clue_id)
+          )
+        );
+        setSurveillanceConfig(invalidClueReference ? null : config);
+        setSurveillanceError(
+          rawConfig && !config
+            ? 'Cấu hình camera chưa đúng định dạng. Hãy kiểm tra trong Admin.'
+            : invalidClueReference
+            ? 'Khung hình camera đang liên kết tới vật chứng không thuộc vụ án này. Hãy kiểm tra trong Admin.'
+            : ''
+        );
+      }
     }
 
     fetchSceneAndClues();
@@ -222,38 +272,75 @@ export default function ScenePage() {
             {activeLoc?.name || 'Hiện trường vụ án'} • {caseId}
           </h1>
           <p className="text-xs text-slate-400">
-            Tổng tiến độ hiện trường: {totalFoundAll}/{allClues.length} vật chứng (Ở chế độ đèn pin/UV, dấu vết chỉ lộ trong vùng sáng. Đèn sáng hiện toàn cảnh.)
+            Tổng tiến độ hiện trường: {totalFoundAll}/{allClues.length} vật chứng (Dấu vết chỉ lộ trong vùng sáng của đèn pin/UV.)
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {[
-            { id: 'NORMAL' as LightMode, label: 'Đèn sáng', icon: Sun },
-            { id: 'FLASHLIGHT' as LightMode, label: 'Đèn pin', icon: Flashlight },
-            { id: 'UV' as LightMode, label: 'Đèn UV', icon: Sparkles },
-          ].map((tool) => {
-            const Icon = tool.icon;
-            const active = lightMode === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => setLightMode(tool.id)}
-                className={`flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
-                  active
-                    ? tool.id === 'UV'
-                      ? 'border-purple-400 bg-purple-500/25 text-purple-200'
-                      : 'border-amber-400 bg-amber-500/20 text-amber-300'
-                    : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tool.label}</span>
-              </button>
-            );
-          })}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setSceneView('scene')}
+            aria-pressed={sceneView === 'scene'}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold sm:flex-none ${
+              sceneView === 'scene'
+                ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <Search className="h-4 w-4" />
+            Khám nghiệm
+          </button>
+          {surveillanceConfig && (
+            <button
+              type="button"
+              onClick={() => setSceneView('cctv')}
+              aria-pressed={sceneView === 'cctv'}
+              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold sm:flex-none ${
+                sceneView === 'cctv'
+                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Camera className="h-4 w-4" />
+              Camera giám sát
+            </button>
+          )}
+          {sceneView === 'scene' && (
+            <>
+              {[
+                { id: 'FLASHLIGHT' as LightMode, label: 'Đèn pin', icon: Flashlight },
+                { id: 'UV' as LightMode, label: 'Đèn UV', icon: Sparkles },
+              ].map((tool) => {
+                const Icon = tool.icon;
+                const active = lightMode === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => setLightMode(tool.id)}
+                    className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition sm:flex-none sm:px-3.5 ${
+                      active
+                        ? tool.id === 'UV'
+                          ? 'border-purple-400 bg-purple-500/25 text-purple-200'
+                          : 'border-amber-400 bg-amber-500/20 text-amber-300'
+                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{tool.label}</span>
+                  </button>
+                );
+              })}
+            </>
+          )}
         </div>
       </div>
+
+      {surveillanceError && (
+        <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/20 p-3 text-xs text-rose-200">
+          {surveillanceError}
+        </p>
+      )}
 
       {/* Thanh chuyển đổi giữa nhiều hiện trường */}
       {locations.length > 1 && (
@@ -306,63 +393,197 @@ export default function ScenePage() {
         </div>
       )}
 
-      {/* Khung soi đèn hiện trường */}
-      <FlashlightLayer
-        mode={lightMode}
-        onLightPositionChange={setLightPosition}
-        className="h-[520px] w-full rounded-2xl border border-slate-600/60 bg-slate-950"
-      >
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url('${sceneBg}')` }}
+      {sceneView === 'cctv' && surveillanceConfig ? (
+        <SurveillanceMonitor
+          caseId={caseId}
+          config={surveillanceConfig}
+          clues={allClues}
+          foundClueIds={foundIds}
+          onCollectClue={handleCollect}
         />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Cột trái: MỤC TIÊU HIỆN TRƯỜNG & CÔNG CỤ */}
+          <GlassCard className="order-2 flex flex-col justify-between gap-4 p-4 lg:order-1 lg:col-span-3">
+            <div className="space-y-3">
+              <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+                MỤC TIÊU HIỆN TRƯỜNG
+              </div>
+              <div className="text-xs text-slate-400">
+                Vật chứng:{' '}
+                <span className="font-bold text-slate-100">
+                  {currentClues.filter((c) => foundIds.includes(c.id)).length}/
+                  {currentClues.length}
+                </span>
+              </div>
+              <div className="max-h-[220px] space-y-1.5 overflow-y-auto pr-1">
+                {currentClues.map((clue) => {
+                  const isFound = foundIds.includes(clue.id);
+                  return (
+                    <div
+                      key={clue.id}
+                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                        isFound
+                          ? 'border-emerald-500/40 bg-emerald-950/25 text-emerald-200'
+                          : 'border-slate-800 bg-slate-900/70 text-slate-300'
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isFound ? 'text-emerald-400' : 'text-slate-600'
+                        }`}
+                      />
+                      <span className="truncate">
+                        {isFound ? clue.name : `Dấu vết #${getClueNumber(allClues, clue.id)}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
-        {currentClues.map((clue) => {
-          const isFound = foundIds.includes(clue.id);
-          const isHidden = clue.requires_uv && lightMode !== 'UV' && !isFound;
-          const isLit =
-            isFound || lightMode === 'NORMAL' || isClueIlluminated(clue);
-          if (isHidden || !isLit) return null;
-
-          return (
-            <button
-              key={clue.id}
-              type="button"
-              aria-label={isFound ? clue.name : `Kiểm tra ${clue.requires_uv ? 'dấu vết UV' : 'dấu vết'} tại hiện trường`}
-              onClick={() => {
-                playSoundEffect('paper');
-                if (isFound) {
-                  setLastFound(clue);
-                  return;
-                }
-                setInspectedClue(clue);
-              }}
-              style={{
-                left: `${clue.hotspot_x}%`,
-                top: `${clue.hotspot_y}%`,
-                transform: 'translate(-50%, -50%)',
-              }}
-              className={`absolute z-30 flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-bold backdrop-blur-md transition hover:scale-110 ${
-                isFound
-                  ? 'border-emerald-400 bg-emerald-950/80 text-emerald-300'
-                  : clue.requires_uv
-                  ? 'animate-pulse border-purple-400 bg-purple-950/85 text-purple-200'
-                  : 'border-amber-400 bg-slate-950/80 text-amber-300'
-              }`}
-            >
-              {isFound ? (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              ) : (
+            <div className="space-y-2 border-t border-slate-800 pt-3">
+              <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                CÔNG CỤ
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightMode('FLASHLIGHT')}
+                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+                  lightMode === 'FLASHLIGHT'
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
+                }`}
+              >
                 <Search className="h-3.5 w-3.5" />
-              )}
-              <span>
-                #{getClueNumber(allClues, clue.id)}{' '}
-                {isFound ? clue.name : clue.requires_uv ? 'Dấu vết UV' : 'Dấu vết'}
-              </span>
-            </button>
-          );
-        })}
-      </FlashlightLayer>
+                <span>Kính lúp / Đèn pin</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLightMode('UV')}
+                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+                  lightMode === 'UV'
+                    ? 'border-purple-400 bg-purple-500/20 text-purple-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Đèn UV</span>
+              </button>
+            </div>
+          </GlassCard>
+
+          {/* Cột giữa: Hiện trường tương tác */}
+          <div className="order-1 space-y-3 lg:order-2 lg:col-span-6">
+            <FlashlightLayer
+              mode={lightMode}
+              onLightPositionChange={setLightPosition}
+              className="h-[min(68vh,520px)] min-h-[360px] w-full rounded-2xl border border-slate-600/60 bg-slate-950 md:h-[520px]"
+            >
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url('${sceneBg}')` }}
+          />
+
+          {currentClues.map((clue) => {
+            const isFound = foundIds.includes(clue.id);
+            const isHidden = clue.requires_uv && lightMode !== 'UV' && !isFound;
+            const isLit = isFound || isClueIlluminated(clue);
+            if (isHidden || !isLit) return null;
+
+            return (
+              <button
+                key={clue.id}
+                type="button"
+                aria-label={isFound ? clue.name : `Kiểm tra ${clue.requires_uv ? 'dấu vết UV' : 'dấu vết'} tại hiện trường`}
+                onClick={() => {
+                  playSoundEffect('paper');
+                  if (isFound) {
+                    setLastFound(clue);
+                    return;
+                  }
+                  setInspectedClue(clue);
+                }}
+                style={{
+                  left: `${clue.hotspot_x}%`,
+                  top: `${clue.hotspot_y}%`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+                className={`absolute z-30 flex min-h-11 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full border-2 px-2.5 py-2 text-[11px] font-bold backdrop-blur-md transition hover:scale-110 sm:px-3 sm:text-xs ${
+                  isFound
+                    ? 'border-emerald-400 bg-emerald-950/80 text-emerald-300'
+                    : clue.requires_uv
+                    ? 'animate-pulse border-purple-400 bg-purple-950/85 text-purple-200'
+                    : 'border-amber-400 bg-slate-950/80 text-amber-300'
+                }`}
+              >
+                {isFound ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Search className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  #{getClueNumber(allClues, clue.id)}{' '}
+                  {isFound ? clue.name : clue.requires_uv ? 'Dấu vết UV' : 'Dấu vết'}
+                </span>
+              </button>
+            );
+          })}
+        </FlashlightLayer>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/85 p-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setLightMode((m) => (m === 'FLASHLIGHT' ? 'UV' : 'FLASHLIGHT'))
+                }
+                className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold uppercase text-slate-200 hover:border-amber-400/50"
+              >
+                ĐỔI CÔNG CỤ ({lightMode === 'UV' ? 'ĐÈN UV' : 'ĐÈN PIN'})
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(`/case/${caseId}/lab`)}
+                className="rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-950 hover:brightness-110"
+              >
+                HOÀN THÀNH THU THẬP
+              </button>
+            </div>
+          </div>
+
+          {/* Cột phải: VẬT CHỨNG ĐÃ THU THẬP */}
+          <GlassCard className="order-3 flex flex-col gap-3 p-4 lg:col-span-3">
+            <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+              VẬT CHỨNG ĐÃ THU THẬP
+            </div>
+            {currentClues.filter((c) => foundIds.includes(c.id)).length > 0 ? (
+              <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
+                {currentClues
+                  .filter((c) => foundIds.includes(c.id))
+                  .map((clue) => (
+                    <button
+                      key={clue.id}
+                      type="button"
+                      onClick={() => setLastFound(clue)}
+                      className="w-full rounded-lg border border-slate-800 bg-slate-900/80 p-2.5 text-left transition hover:border-amber-400/50"
+                    >
+                      <div className="text-xs font-bold text-amber-200">
+                        {clue.name}
+                      </div>
+                      <div className="mt-0.5 line-clamp-2 text-[11px] text-slate-400">
+                        {clue.description}
+                      </div>
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">
+                Di chuyển đèn pin hoặc đèn UV trên hiện trường để phát hiện và thu thập vật chứng.
+              </p>
+            )}
+          </GlassCard>
+        </div>
+      )}
 
       {inspectedClue && !foundIds.includes(inspectedClue.id) && (
         <GlassCard className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">

@@ -35,7 +35,7 @@ export default function DocumentPageLayout({
           <Link href="/" className="flex items-center gap-3">
             <Fingerprint className="h-6 w-6 text-amber-300" strokeWidth={1.5} />
             <span className="text-sm font-bold tracking-[0.08em] text-[#f4ecda] sm:text-base">
-              HỒ SƠ ĐIỀU TRA
+              Casedesk
             </span>
           </Link>
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500 sm:block">

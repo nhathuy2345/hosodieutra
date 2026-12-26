@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     }
 
     const systemPrompt = `
-Bạn là hệ thống bóc tách dữ liệu cho web game trinh thám "HỒ SƠ ĐIỀU TRA".
+Bạn là hệ thống bóc tách dữ liệu cho web game trinh thám "Casedesk".
 Hãy đọc kỹ cốt truyện vụ án dài dưới đây và chuyển đổi thành ĐÚNG một JSON object duy nhất (không giải thích thêm, không bọc markdown \`\`\`json) theo cấu trúc sau:
 
 {
@@ -82,7 +82,30 @@ Hãy đọc kỹ cốt truyện vụ án dài dưới đây và chuyển đổi 
       "title": "Sự kiện xảy ra",
       "correct_order": 0
     }
-  ]
+  ],
+  "surveillance_config": {
+    "cameras": [
+      {
+        "id": "cam_1",
+        "name": "CAM-01",
+        "location": "Vị trí camera theo cốt truyện",
+        "is_online": true,
+        "preview_image_url": "https://...",
+        "frames": [
+          {
+            "id": "frame_1",
+            "time_label": "22:45:12",
+            "title": "Diễn biến quan sát được",
+            "description": "Chi tiết có căn cứ trong hình ảnh camera",
+            "image_url": "https://...",
+            "hotspot_x": 50,
+            "hotspot_y": 50,
+            "clue_id": "clue_1"
+          }
+        ]
+      }
+    ]
+  }
 }
 
 Yêu cầu bắt buộc:
@@ -96,6 +119,8 @@ Yêu cầu bắt buộc:
 - Timeline phải giữ các sự kiện riêng biệt và đủ các mốc quan trọng trong nguồn, không giới hạn ở 6. Không bịa giờ chính xác; nếu giờ không rõ, ghi "Chưa rõ giờ" nhưng vẫn xếp đúng thứ tự tương đối.
 - Các id phải duy nhất; location_id của clue phải trỏ tới location có thật trong kết quả; correct_order của timeline phải liên tục từ 0 theo thứ tự thời gian.
 - Các link ảnh để URL mẫu dạng https://... để admin tự thay sau.
+- Chỉ tạo surveillance_config khi cốt truyện có camera/CCTV hoặc trích xuất hình ảnh giám sát. Mỗi khung hình phải là sự kiện có căn cứ trong nguồn, clue_id phải trỏ tới manh mối đã khai báo trong clues; nếu không có camera thì dùng null. Không tạo lời khai hoặc bằng chứng mới chỉ dựa trên camera.
+- clue_id có thể là null nếu khung hình không mở ra manh mối cụ thể.
 - Tọa độ map_x, map_y, hotspot_x, hotspot_y từ 15 đến 85, phân bố đều không đè lên nhau.
 - Tự đánh giá difficulty từ 1 đến 5 theo số mắt xích suy luận, độ mơ hồ, nghi phạm, ràng buộc timeline và chất lượng gợi ý; không mặc định luôn là 3. Viết lý do ngắn vào difficulty_reason.
 `;

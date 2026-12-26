@@ -1,5 +1,59 @@
 @import "tailwindcss";
 
+:is(.investigation-game, .investigation-home) {
+  --color-slate-950: #080b0f;
+  --color-slate-900: #141516;
+  --color-slate-800: #242321;
+  --color-slate-700: #37342e;
+  --color-slate-600: #534e43;
+  --color-slate-500: #756b5a;
+  --color-slate-400: #a9a397;
+  --color-slate-300: #c9c0af;
+  --color-slate-200: #ded5c4;
+  --color-slate-100: #eee9df;
+  --color-amber-100: #f4ecda;
+  --color-amber-200: #e8d7af;
+  --color-amber-300: #d3bc85;
+  --color-amber-400: #b99754;
+  --color-amber-500: #a17c3f;
+  --color-amber-600: #846538;
+  --color-amber-700: #6b502e;
+  --color-amber-800: #4a3926;
+  --color-amber-900: #34291e;
+  --color-rose-200: #e8b3a7;
+  --color-rose-300: #d08070;
+  --color-rose-400: #bd6557;
+  --color-rose-500: #a54439;
+  --color-rose-600: #843a32;
+  color: #eee9df;
+  background-color: #080b0f;
+}
+
+:is(.investigation-game, .investigation-home) :is(h1, h2) {
+  color: #f4ecda;
+}
+
+:is(.investigation-game, .investigation-home) :is(button, a) {
+  font-family: inherit;
+  letter-spacing: 0.015em;
+}
+
+:is(.investigation-game, .investigation-home) :is(button, a):not([class*="rounded-full"]) {
+  border-radius: 0.5rem;
+}
+
+:is(.investigation-game, .investigation-home)
+  :is(div, header, section, article, footer)[class*="rounded-2xl"],
+:is(.investigation-game, .investigation-home)
+  :is(div, header, section, article, footer)[class*="rounded-xl"] {
+  border-radius: 0.75rem;
+}
+
+:is(.investigation-game, .investigation-home) :is(button, a):focus-visible {
+  outline: 2px solid #c05a49;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hero-parallax-layer {
     transform: translate3d(0, var(--hero-parallax-y, 0), 0) scale(1.08);
@@ -45,5 +99,227 @@
 
   .scroll-reveal-ready [data-scroll-reveal='hero-file'][data-scroll-revealed='true'] .group:hover .hero-case-image {
     transform: scale(1.04);
+  }
+}
+
+.investigation-game .forensic-scan-window {
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(185, 151, 84, 0.15), transparent 48%),
+    linear-gradient(145deg, #171714, #080b0f 72%);
+  box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.7);
+}
+
+.investigation-game .forensic-scan-grid {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(211, 188, 133, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(211, 188, 133, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse at center, #000 15%, transparent 82%);
+}
+
+.investigation-game .forensic-scan-window::before,
+.investigation-game .forensic-scan-window::after {
+  position: absolute;
+  z-index: 3;
+  inset: 8px;
+  pointer-events: none;
+  content: '';
+}
+
+.investigation-game .forensic-scan-window::before {
+  border: 1px solid rgba(211, 188, 133, 0.18);
+  clip-path: polygon(
+    0 0, 16px 0, 16px 1px, 1px 1px, 1px 16px, 0 16px,
+    0 0, 100% 0, 100% 16px, calc(100% - 1px) 16px, calc(100% - 1px) 1px, calc(100% - 16px) 1px,
+    calc(100% - 16px) 0, 100% 0, 100% 100%, calc(100% - 16px) 100%, calc(100% - 16px) calc(100% - 1px),
+    calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) calc(100% - 16px), 100% calc(100% - 16px),
+    100% 100%, 0 100%, 0 calc(100% - 16px), 1px calc(100% - 16px), 1px calc(100% - 1px),
+    16px calc(100% - 1px), 16px 100%, 0 100%
+  );
+}
+
+.investigation-game .forensic-scan-window::after {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 5px,
+    rgba(238, 233, 223, 0.025) 6px
+  );
+  opacity: 0.7;
+}
+
+.investigation-game .forensic-scan-beam {
+  position: absolute;
+  z-index: 2;
+  top: -28%;
+  right: 8px;
+  left: 8px;
+  height: 28%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(211, 188, 133, 0.08) 40%,
+    rgba(211, 188, 133, 0.85) 95%,
+    rgba(255, 237, 184, 0.95)
+  );
+  opacity: 0;
+  filter: drop-shadow(0 0 8px rgba(185, 151, 84, 0.9));
+}
+
+.investigation-game .forensic-scan-reticle {
+  position: absolute;
+  z-index: 1;
+  width: 8.5rem;
+  height: 8.5rem;
+  border: 1px solid rgba(211, 188, 133, 0.22);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 12px rgba(211, 188, 133, 0.035),
+    inset 0 0 22px rgba(211, 188, 133, 0.07);
+}
+
+.investigation-game .forensic-scan-reticle::before,
+.investigation-game .forensic-scan-reticle::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  content: '';
+  background: rgba(211, 188, 133, 0.4);
+  transform: translate(-50%, -50%);
+}
+
+.investigation-game .forensic-scan-reticle::before {
+  width: 11rem;
+  height: 1px;
+}
+
+.investigation-game .forensic-scan-reticle::after {
+  width: 1px;
+  height: 11rem;
+}
+
+.investigation-game .forensic-scan-icon {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 0 9px rgba(211, 188, 133, 0.22));
+}
+
+.investigation-game .forensic-scan-status,
+.investigation-game .forensic-reference-status {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  color: #a9a397;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-align: center;
+}
+
+.investigation-game .forensic-reference-window::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(211, 188, 133, 0.12), transparent 60%);
+  content: '';
+  opacity: 0;
+}
+
+.investigation-game .forensic-reference-pulse {
+  position: absolute;
+  width: 7rem;
+  height: 7rem;
+  border: 1px solid rgba(211, 188, 133, 0.2);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.investigation-game .forensic-reference-icon {
+  position: relative;
+  z-index: 1;
+}
+
+.investigation-game .forensic-reference-status {
+  color: #756b5a;
+}
+
+.investigation-game .forensic-scan-window[data-scanning='true'] {
+  border-color: rgba(211, 188, 133, 0.75);
+  box-shadow:
+    inset 0 0 36px rgba(185, 151, 84, 0.16),
+    0 0 22px rgba(185, 151, 84, 0.12);
+}
+
+.investigation-game .forensic-scan-window[data-scanning='true'] .forensic-scan-beam {
+  opacity: 1;
+  animation: forensic-scan-sweep 1s ease-in-out infinite;
+}
+
+.investigation-game .forensic-scan-window[data-scanning='true'] .forensic-scan-icon {
+  animation: forensic-scan-pulse 1.2s ease-in-out infinite;
+}
+
+.investigation-game .forensic-reference-window[data-scanning='true']::before {
+  opacity: 1;
+  animation: forensic-reference-flash 1s ease-in-out infinite alternate;
+}
+
+.investigation-game .forensic-reference-window[data-scanning='true'] .forensic-reference-pulse {
+  border-color: rgba(211, 188, 133, 0.75);
+  opacity: 1;
+  animation: forensic-reference-expand 1s ease-out infinite;
+}
+
+.investigation-game .forensic-scan-window[data-scanned='true'] .forensic-scan-reticle {
+  border-color: rgba(211, 188, 133, 0.65);
+}
+
+.investigation-game .forensic-scan-window[data-complete='true'] {
+  border-color: rgba(52, 211, 153, 0.55);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(52, 211, 153, 0.13), transparent 48%),
+    linear-gradient(145deg, #171714, #080b0f 72%);
+}
+
+.investigation-game .forensic-reference-window[data-complete='true'] .forensic-reference-status {
+  color: #6ee7b7;
+}
+
+@keyframes forensic-scan-sweep {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(460%); }
+}
+
+@keyframes forensic-scan-pulse {
+  0%, 100% { opacity: 0.68; filter: drop-shadow(0 0 4px rgba(211, 188, 133, 0.15)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 14px rgba(211, 188, 133, 0.75)); }
+}
+
+@keyframes forensic-reference-flash {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+@keyframes forensic-reference-expand {
+  from { transform: scale(0.45); opacity: 0.8; }
+  to { transform: scale(1.4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .investigation-game .forensic-scan-window[data-scanning='true'] .forensic-scan-beam {
+    animation: none;
+    opacity: 0.65;
+    transform: translateY(280%);
+  }
+
+  .investigation-game .forensic-scan-window[data-scanning='true'] .forensic-scan-icon,
+  .investigation-game .forensic-reference-window[data-scanning='true']::before,
+  .investigation-game .forensic-reference-window[data-scanning='true'] .forensic-reference-pulse {
+    animation: none;
   }
 }

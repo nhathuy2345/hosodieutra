@@ -102,7 +102,7 @@ export function GameplayScriptEditor({ caseId }: { caseId: string }) {
             Quay lại hồ sơ {caseId}
           </Link>
           <h1 className="text-2xl font-black text-white">
-            Kịch bản thẩm vấn & kết luận
+            Chỉnh sửa thẩm vấn & kết luận
           </h1>
           <p className="mt-1 text-sm text-slate-400">
             Soạn các nhánh lời khai và đáp án cho từng vụ án. Kịch bản công khai

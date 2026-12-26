@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
+  LayoutDashboard,
   X,
   Zap,
   Check,
@@ -91,8 +93,16 @@ export function BottomBar() {
 
   return (
     <>
-      <footer className="mx-auto flex w-full max-w-7xl flex-col gap-3 rounded-2xl border border-slate-700/70 bg-slate-950/75 p-3 text-slate-300 shadow-xl shadow-black/20 backdrop-blur-xl md:flex-row md:items-center md:justify-between md:p-4">
+      <footer className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 rounded-2xl border border-slate-700/70 bg-slate-950/80 p-3 text-slate-300 shadow-xl shadow-black/20 backdrop-blur-xl md:flex-row md:items-center md:justify-between md:p-3">
         <nav aria-label="Tiện ích thám tử" className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/home"
+            aria-current="page"
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-400/15 px-3 py-2 text-[10px] font-black uppercase text-amber-100"
+          >
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            <span>Trạm chỉ huy</span>
+          </Link>
           {navItems.map((item) => (
             <button
               key={item.id}

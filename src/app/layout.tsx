@@ -6,7 +6,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin', 'vietnamese'] });
 
 export const metadata: Metadata = {
-  title: 'Hồ Sơ Điều Tra — Game Trinh Thám Web',
+  title: 'Casedesk — Game Trinh Thám Web',
   description: 'Hệ thống điều tra vụ án, khám nghiệm hiện trường và suy luận logic.',
 };
 

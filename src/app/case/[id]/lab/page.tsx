@@ -194,18 +194,18 @@ export default function ForensicLabPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black uppercase tracking-wide text-white">
-            <Microscope className="h-6 w-6 text-cyan-400" />
-            <span>Phòng Pháp y • {caseId}</span>
+          <h1 className="flex items-center gap-2 text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
+            <Microscope className="h-6 w-6 text-amber-300" />
+            <span>PHÒNG PHÁP Y - PHÂN TÍCH VẬT CHỨNG</span>
           </h1>
           <p className="text-xs text-slate-400">
-            Tiến trình phân tích: {progress}% ({doneCount}/{tasks.length} mẫu vật)
+            Vụ án {caseId} · Tiến trình phân tích: {progress}% ({doneCount}/{tasks.length} mẫu vật)
           </p>
         </div>
 
-        <div className="h-2.5 w-48 overflow-hidden rounded-full border border-slate-700 bg-slate-900">
+        <div className="h-2.5 w-full overflow-hidden rounded-full border border-slate-700 bg-slate-900 sm:w-48">
           <div
-            className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300"
+            className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -230,10 +230,11 @@ export default function ForensicLabPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <GlassCard className="space-y-2 p-4 lg:col-span-3">
-          <div className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
-            Lab Toolbox
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Cột trái: DANH SÁCH VẬT CHỨNG CẦN PHÂN TÍCH */}
+        <GlassCard className="min-w-0 space-y-2 p-3 sm:p-4 lg:col-span-3">
+          <div className="mb-3 border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+            DANH SÁCH VẬT CHỨNG CẦN PHÂN TÍCH
           </div>
           {tasks.map((task, taskIndex) => {
             const Icon = task.icon;
@@ -245,15 +246,17 @@ export default function ForensicLabPage() {
                 key={task.id}
                 type="button"
                 onClick={() => setActiveTask(task)}
-                className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-xs font-bold transition ${
+                className={`flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left text-xs font-bold transition ${
                   isActive
-                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                    : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:bg-slate-800'
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-800'
                 }`}
               >
                 <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="h-4 w-4 shrink-0 text-cyan-400" />
-                  <span className="truncate">#{taskIndex + 1} {task.sampleName}</span>
+                  <Icon className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span className="truncate">
+                    Vật chứng #{String(taskIndex + 1).padStart(2, '0')} · {task.sampleName}
+                  </span>
                 </span>
                 {isDone && (
                   <span className="ml-2 shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
@@ -265,7 +268,8 @@ export default function ForensicLabPage() {
           })}
         </GlassCard>
 
-        <GlassCard className="p-6 lg:col-span-9">
+        {/* Cột giữa: Máy phân tích pháp y */}
+        <GlassCard className="min-w-0 p-3 sm:p-5 lg:col-span-6">
           <ForensicScanner
             key={activeTask.id}
             mode={activeTask.mode}
@@ -279,6 +283,49 @@ export default function ForensicLabPage() {
             alreadyDone={completedIds.includes(activeTask.id)}
             onComplete={() => handleComplete(activeTask.id)}
           />
+        </GlassCard>
+
+        {/* Cột phải: KẾT QUẢ KHÁM NGHIỆM PHÁP Y */}
+        <GlassCard className="flex min-w-0 flex-col justify-between gap-4 p-4 lg:col-span-3">
+          <div className="space-y-3">
+            <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+              KẾT QUẢ KHÁM NGHIỆM PHÁP Y
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div className="text-[11px] font-black uppercase text-amber-300">
+                BÁO CÁO #{caseId}-{String(tasks.findIndex((t) => t.id === activeTask.id) + 1).padStart(2, '0')}
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                {completedIds.includes(activeTask.id)
+                  ? `Mẫu "${activeTask.sampleName}" đã được phân tích hoàn tất. Kết quả đối chiếu trùng khớp ${activeTask.matchPercent}% với ${activeTask.targetName}.`
+                  : activeTask.forensicHint ||
+                    `Thực hiện quét và đối chiếu mẫu "${activeTask.sampleName}" để xác định kết quả pháp y.`}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-center">
+              <div className="text-[11px] font-bold uppercase text-slate-400">
+                TIẾN TRÌNH PHÂN TÍCH
+              </div>
+              <div className="mt-1 text-2xl font-black text-amber-400">
+                {progress}%
+              </div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">
+                {progress === 100 ? 'HOÀN THÀNH' : 'ĐANG XỬ LÝ'}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              onClick={() => router.push(`/case/${caseId}/board`)}
+              className="flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110"
+            >
+              ĐỐI CHIẾU MANH MỐI
+            </button>
+          </div>
         </GlassCard>
       </div>
     </div>

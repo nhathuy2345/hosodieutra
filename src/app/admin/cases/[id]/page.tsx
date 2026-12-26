@@ -28,6 +28,11 @@ import { ClueItem, ClueLinkItem, LocationItem } from '@/lib/types';
 import { getOrderedClues } from '@/lib/game-helpers';
 import { loadCaseArchiveData } from '@/lib/case-archive';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { SurveillanceConfigEditor } from '@/components/admin/SurveillanceConfigEditor';
+import {
+  parseSurveillanceConfig,
+  SurveillanceConfig,
+} from '@/lib/surveillance';
 
 interface TimelineEventRow {
   id: string;
@@ -94,6 +99,8 @@ export default function AdminCaseDetailPage() {
   const [timelineLoadError, setTimelineLoadError] = useState('');
   const [briefingSummary, setBriefingSummary] = useState('');
   const [briefingGuide, setBriefingGuide] = useState('');
+  const [surveillanceConfig, setSurveillanceConfig] =
+    useState<SurveillanceConfig | null>(null);
   const [archiveSubtitle, setArchiveSubtitle] = useState('');
   const [archiveCoverImage, setArchiveCoverImage] = useState('');
   const [archiveVictimName, setArchiveVictimName] = useState('');
@@ -114,6 +121,9 @@ export default function AdminCaseDetailPage() {
   const [briefingError, setBriefingError] = useState('');
   const [briefingSaved, setBriefingSaved] = useState('');
   const [savingBriefing, setSavingBriefing] = useState(false);
+  const [surveillanceError, setSurveillanceError] = useState('');
+  const [surveillanceSaved, setSurveillanceSaved] = useState('');
+  const [savingSurveillance, setSavingSurveillance] = useState(false);
 
   // Form thêm địa điểm
   const [locForm, setLocForm] = useState({
@@ -199,6 +209,16 @@ export default function AdminCaseDetailPage() {
       setDifficultyReason(caseData.difficulty_reason || '');
       setBriefingSummary(caseData.briefing_summary || '');
       setBriefingGuide(caseData.briefing_guide || '');
+      const surveillance = caseData.surveillance_config;
+      const parsedSurveillance = surveillance
+        ? parseSurveillanceConfig(surveillance)
+        : null;
+      setSurveillanceConfig(parsedSurveillance);
+      setSurveillanceError(
+        surveillance && !parsedSurveillance
+          ? 'Cấu hình CCTV hiện tại sai định dạng. Hãy chỉnh lại trước khi lưu.'
+          : ''
+      );
       setArchiveSubtitle(caseData.subtitle || '');
       setArchiveCoverImage(caseData.cover_image_url || '');
       setArchiveVictimName(caseData.archive_victim_name || '');
@@ -247,6 +267,48 @@ export default function AdminCaseDetailPage() {
       return;
     }
     setBriefingSaved('Đã lưu nội dung hồ sơ nhập môn lên Supabase.');
+  };
+
+  const handleSaveSurveillance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSurveillance(true);
+    setSurveillanceError('');
+    setSurveillanceSaved('');
+
+    const parsedConfig = surveillanceConfig
+      ? parseSurveillanceConfig(surveillanceConfig)
+      : null;
+    if (surveillanceConfig && !parsedConfig) {
+      setSurveillanceError('Hãy điền mã, tên, vị trí camera và đầy đủ thông tin các khung hình.');
+      setSavingSurveillance(false);
+      return;
+    }
+    const clueIds = new Set(clues.map(({ id }) => id));
+    if (
+      parsedConfig?.cameras.some((camera) =>
+        camera.frames.some(
+          (frame) => frame.clue_id !== null && !clueIds.has(frame.clue_id)
+        )
+      )
+    ) {
+      setSurveillanceError('Một khung hình đang trỏ tới manh mối không thuộc vụ án này.');
+      setSavingSurveillance(false);
+      return;
+    }
+
+    const { error } = await supabase
+      .from('cases')
+      .update({ surveillance_config: parsedConfig })
+      .eq('id', caseId);
+
+    setSavingSurveillance(false);
+    if (error) {
+      setSurveillanceError(
+        `Không lưu được cấu hình CCTV: ${error.message}. Hãy chạy supabase/case_surveillance.sql trong Supabase SQL Editor rồi thử lại.`
+      );
+      return;
+    }
+    setSurveillanceSaved('Đã lưu cấu hình CCTV cho vụ án.');
   };
 
   const handleSaveArchive = async (e: React.FormEvent) => {
@@ -749,19 +811,44 @@ export default function AdminCaseDetailPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
-              href={`/admin/cases/${caseId}/gameplay`}
-              className="rounded-lg border border-violet-400/40 bg-violet-500/10 px-4 py-2 text-xs font-black uppercase text-violet-200 hover:bg-violet-500/20"
-            >
-              Kịch bản gameplay
-            </Link>
-            <Link
               href={`/case/${caseId}/map`}
               className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black uppercase text-slate-950 hover:bg-amber-400"
             >
               Chơi thử vụ án
             </Link>
+            {surveillanceConfig && (
+              <Link
+                href={`/case/${caseId}/scene?view=cctv`}
+                className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-4 py-2 text-xs font-black uppercase text-cyan-100 hover:bg-cyan-500/20"
+              >
+                Xem thử CCTV
+              </Link>
+            )}
           </div>
         </div>
+
+        <GlassCard className="border-amber-500/30 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Pencil className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+              <div>
+                <h2 className="text-sm font-black uppercase text-amber-300">
+                  Thẩm vấn & lời khai
+                </h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Chỉnh sửa lời mở đầu, câu hỏi và phản hồi của nghi phạm trong hồ sơ {caseId}.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/admin/cases/${caseId}/gameplay`}
+              className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-amber-400"
+            >
+              <Pencil className="h-4 w-4" />
+              Sửa thẩm vấn
+            </Link>
+          </div>
+        </GlassCard>
 
         <GlassCard className="space-y-4 border-amber-500/30 p-5">
           <div className="flex items-center gap-2">
@@ -847,6 +934,39 @@ export default function AdminCaseDetailPage() {
               >
                 <Save className="h-4 w-4" />
                 {savingBriefing ? 'Đang lưu...' : 'Lưu hồ sơ nhập môn'}
+              </button>
+            </div>
+          </form>
+        </GlassCard>
+
+        <GlassCard className="space-y-4 border-cyan-500/30 p-4 sm:p-5">
+          <form onSubmit={handleSaveSurveillance} className="space-y-4">
+            <SurveillanceConfigEditor
+              config={surveillanceConfig}
+              clues={clues.map(({ id, name }) => ({ id, name }))}
+              onChange={(config) => {
+                setSurveillanceConfig(config);
+                setSurveillanceSaved('');
+              }}
+            />
+            {surveillanceError && (
+              <p role="alert" className="text-xs font-semibold text-rose-300">
+                {surveillanceError}
+              </p>
+            )}
+            {surveillanceSaved && (
+              <p role="status" className="text-xs font-semibold text-emerald-300">
+                {surveillanceSaved}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSurveillance}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-cyan-300 disabled:cursor-wait disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {savingSurveillance ? 'Đang lưu...' : 'Lưu cấu hình CCTV'}
               </button>
             </div>
           </form>

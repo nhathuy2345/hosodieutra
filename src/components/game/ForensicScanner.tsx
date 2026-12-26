@@ -88,15 +88,23 @@ export function ForensicScanner({
             Mẫu thu thập: {sampleName}
           </div>
           {forensicHint && (
-            <p className="mb-3 text-left text-xs leading-relaxed text-cyan-200">
+            <p className="mb-3 text-left text-xs leading-relaxed text-amber-200">
               Hướng phân tích: {forensicHint}
             </p>
           )}
-          <div className="relative mx-auto flex h-48 w-40 items-center justify-center rounded-lg border border-cyan-500/30 bg-slate-900">
-            <ScanIcon className="h-32 w-32 text-cyan-400/80" />
-            {scanning && (
-              <div className="absolute inset-x-0 top-0 h-1 animate-bounce bg-cyan-400 shadow-[0_0_16px_#22d3ee]" />
-            )}
+          <div
+            className="forensic-scan-window relative mx-auto flex h-48 w-40 items-center justify-center overflow-hidden rounded-lg border border-amber-500/30 bg-slate-900"
+            data-scanning={scanning}
+            data-scanned={scanned}
+            data-complete={done}
+          >
+            <span className="forensic-scan-grid" aria-hidden="true" />
+            <span className="forensic-scan-beam" aria-hidden="true" />
+            <span className="forensic-scan-reticle" aria-hidden="true" />
+            <ScanIcon className="forensic-scan-icon h-28 w-28 text-amber-300/80" />
+            <span className="forensic-scan-status" aria-hidden="true">
+              {scanning ? 'ĐANG QUÉT MẪU' : scanned ? 'ĐÃ QUÉT MẪU' : 'SẴN SÀNG'}
+            </span>
           </div>
         </div>
 
@@ -105,12 +113,21 @@ export function ForensicScanner({
           <div className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
             Hồ sơ đối chiếu mù
           </div>
-          <div className="relative mx-auto flex h-48 w-40 items-center justify-center rounded-lg border border-emerald-500/30 bg-slate-900">
+          <div
+            className="forensic-reference-window relative mx-auto flex h-48 w-40 items-center justify-center overflow-hidden rounded-lg border border-emerald-500/30 bg-slate-900"
+            data-scanning={scanning}
+            data-scanned={scanned}
+            data-complete={done}
+          >
+            <span className="forensic-reference-pulse" aria-hidden="true" />
             <ScanIcon
-              className={`h-32 w-32 transition ${
-                done ? 'text-emerald-400' : scanned ? 'text-cyan-300' : 'text-slate-600'
+              className={`forensic-reference-icon h-28 w-28 transition ${
+                done ? 'text-emerald-400' : scanned ? 'text-amber-300' : 'text-slate-600'
               }`}
             />
+            <span className="forensic-reference-status" aria-hidden="true">
+              {done ? 'ĐÃ ĐỐI CHIẾU' : scanned ? 'ĐÃ NHẬN DỮ LIỆU' : scanning ? 'ĐANG PHÂN TÍCH' : 'HỒ SƠ ẨN'}
+            </span>
           </div>
         </div>
       </div>
@@ -131,7 +148,7 @@ export function ForensicScanner({
           </div>
         ) : scanned ? (
           <div className="w-full space-y-3">
-            <div className="text-sm font-bold text-cyan-200">
+            <div className="text-sm font-bold text-amber-200">
               Kết quả phân tích: độ tương đồng {matchPercent}%. Chọn hồ sơ phù hợp:
             </div>
             <div className="flex flex-wrap gap-2">
@@ -145,8 +162,8 @@ export function ForensicScanner({
                   }}
                   className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${
                     selectedCandidate === candidate
-                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                      : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-cyan-500/60'
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-amber-500/60'
                   }`}
                 >
                   {candidate}
@@ -168,8 +185,8 @@ export function ForensicScanner({
                     }}
                     className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
                       selectedEvidenceId === evidence.id
-                        ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
-                        : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-cyan-500/60'
+                        ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                        : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-amber-500/60'
                     }`}
                   >
                     {evidence.label}
@@ -181,7 +198,7 @@ export function ForensicScanner({
           </div>
         ) : (
           <div className="flex items-center gap-2 text-sm text-slate-300">
-            <ScanLine className="h-5 w-5 text-cyan-400" />
+            <ScanLine className="h-5 w-5 text-amber-300" />
             <span>
               {scanning ? scanningText : 'Sẵn sàng đối chiếu mẫu vật chứng'}
             </span>

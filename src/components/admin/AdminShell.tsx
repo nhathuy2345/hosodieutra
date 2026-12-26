@@ -90,7 +90,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <div className="text-xs font-black uppercase tracking-[0.12em] text-white">
-              Hồ Sơ Điều Tra
+              Casedesk
             </div>
             <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
               Admin console

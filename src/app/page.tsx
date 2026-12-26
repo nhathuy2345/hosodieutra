@@ -226,7 +226,7 @@ export default function IntroLandingPage() {
           <Link href="/" className="flex items-center gap-3">
             <Fingerprint className="h-6 w-6 text-amber-300" strokeWidth={1.5} />
             <span className="text-sm font-bold tracking-[0.08em] text-[#f4ecda] sm:text-base">
-              HỒ SƠ ĐIỀU TRA
+              Casedesk
             </span>
           </Link>
 
@@ -466,7 +466,7 @@ export default function IntroLandingPage() {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-10">
           <Link href="/" className="flex items-center gap-2 text-slate-300">
             <Fingerprint className="h-4 w-4 text-amber-300" strokeWidth={1.5} />
-            Hồ Sơ Điều Tra
+            Casedesk
           </Link>
           <div className="flex gap-5">
             <Link href="/privacy" className="transition hover:text-slate-200">Chính sách bảo mật</Link>

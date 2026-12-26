@@ -103,6 +103,7 @@ export default function EvidenceBoardPage() {
   const [selectedLinkLabel, setSelectedLinkLabel] = useState('');
   const [boardCompleted, setBoardCompleted] = useState(false);
   const [incorrectAttempts, setIncorrectAttempts] = useState(0);
+  const [boardFilter, setBoardFilter] = useState<'all' | 'unlinked' | 'linked'>('all');
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -345,16 +346,36 @@ export default function EvidenceBoardPage() {
     );
   }
 
+  const linkedNodeIds = new Set<string>();
+  connections.forEach((c) => {
+    linkedNodeIds.add(c.from);
+    linkedNodeIds.add(c.to);
+  });
+
+  const filteredNodes = nodes.filter((node) => {
+    if (boardFilter === 'linked') return linkedNodeIds.has(node.id);
+    if (boardFilter === 'unlinked') return !linkedNodeIds.has(node.id);
+    return true;
+  });
+
+  const activeNode =
+    nodes.find((n) => n.id === selectedId) || nodes[0] || null;
+  const activeNodeConnections = activeNode
+    ? connections.filter(
+        (c) => c.from === activeNode.id || c.to === activeNode.id
+      )
+    : [];
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black uppercase tracking-wide text-white">
+          <h1 className="flex items-center gap-2 text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
             <Network className="h-6 w-6 text-amber-400" />
-            <span>Bảng Manh mối • {caseId}</span>
+            <span>BẢNG MANH MỐI - VỤ ÁN {caseId}</span>
           </h1>
           <p className="text-xs text-slate-400">
-            Nối hai thẻ rồi chọn cách giải thích được chứng cứ hỗ trợ. Đã xác nhận: {connections.length}/{validLinks.length} mối liên hệ · Giả thuyết sai: {incorrectAttempts}
+            Đã xác nhận: {connections.length}/{validLinks.length} mối liên hệ · Giả thuyết sai: {incorrectAttempts}
           </p>
         </div>
 
@@ -387,17 +408,182 @@ export default function EvidenceBoardPage() {
         </div>
       )}
 
-      <RedStringBoard
-        nodes={nodes}
-        connections={connections}
-        selectedNodeId={selectedId}
-        onSelectNode={handleSelectNode}
-      />
+      {/* Bố cục 3 cột giống thiết kế Bảng Manh Mối */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Cột trái: DANH MỤC CHỨNG CỨ */}
+        <GlassCard className="flex flex-col gap-3 p-4 lg:col-span-3">
+          <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+            DANH MỤC CHỨNG CỨ
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-950/80 p-1 text-[11px]">
+            {(
+              [
+                { key: 'all', label: 'Tất cả' },
+                { key: 'unlinked', label: 'Chưa nối' },
+                { key: 'linked', label: 'Đã nối' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setBoardFilter(tab.key)}
+                className={`rounded-md py-1.5 font-semibold transition ${
+                  boardFilter === tab.key
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2">
+              <div className="text-slate-400">Vật chứng</div>
+              <div className="font-bold text-slate-100">
+                {nodes.filter((n) => n.type === 'clue').length}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2">
+              <div className="text-slate-400">Liên kết</div>
+              <div className="font-bold text-amber-400">
+                {connections.length}/{validLinks.length}
+              </div>
+            </div>
+          </div>
+
+          <div className="max-h-[380px] space-y-1.5 overflow-y-auto pr-1">
+            {filteredNodes.map((node) => {
+              const isSelected = selectedId === node.id;
+              const isLinked = linkedNodeIds.has(node.id);
+              return (
+                <button
+                  key={node.id}
+                  type="button"
+                  onClick={() => handleSelectNode(node.id)}
+                  className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                    isSelected
+                      ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                      : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="truncate font-bold">{node.label}</div>
+                    <div className="truncate text-[10px] text-slate-400">
+                      {node.type === 'suspect'
+                        ? 'Nghi phạm'
+                        : node.type === 'victim'
+                        ? 'Nạn nhân'
+                        : 'Vật chứng'}
+                    </div>
+                  </div>
+                  {isLinked && (
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </GlassCard>
+
+        {/* Cột giữa: BẢNG GHIM SỢI CHỈ ĐỎ */}
+        <div className="lg:col-span-6">
+          <RedStringBoard
+            nodes={nodes}
+            connections={connections}
+            selectedNodeId={selectedId}
+            onSelectNode={handleSelectNode}
+          />
+        </div>
+
+        {/* Cột phải: CHI TIẾT MANH MỐI */}
+        <GlassCard className="flex flex-col justify-between gap-4 p-4 lg:col-span-3">
+          {activeNode ? (
+            <div className="space-y-3">
+              <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+                CHI TIẾT MANH MỐI
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950">
+                <img
+                  src={activeNode.image || '/images/case-harbor.jpg'}
+                  alt={activeNode.label}
+                  className="h-36 w-full object-cover"
+                />
+              </div>
+
+              <div>
+                <h3 className="text-sm font-black uppercase text-white">
+                  {activeNode.label}
+                </h3>
+                {activeNode.sublabel && (
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    • {activeNode.sublabel}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 border-t border-slate-800 pt-2">
+                <div className="text-[11px] font-bold uppercase text-slate-400">
+                  Mối liên hệ đã xác nhận ({activeNodeConnections.length})
+                </div>
+                {activeNodeConnections.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    Chưa có dây nối đỏ nào gắn với thẻ này.
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    {activeNodeConnections.map((conn, idx) => {
+                      const otherId =
+                        conn.from === activeNode.id ? conn.to : conn.from;
+                      const otherNode = nodes.find((n) => n.id === otherId);
+                      return (
+                        <div
+                          key={`${conn.from}-${conn.to}-${idx}`}
+                          className="rounded-lg border border-rose-500/30 bg-rose-950/20 px-2.5 py-1.5 text-[11px] text-rose-200"
+                        >
+                          ↔ {otherNode?.label || otherId}: {conn.label}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-slate-400">
+              Chọn một thẻ trên bảng để xem chi tiết.
+            </div>
+          )}
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (activeNode) setSelectedId(activeNode.id);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110"
+            >
+              <Network className="h-4 w-4" />
+              <span>KẾT NỐI MANH MỐI</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push(`/case/${caseId}/lab`)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400/50 hover:text-amber-300"
+            >
+              <span>PHÂN TÍCH CHỨNG CỨ</span>
+            </button>
+          </div>
+        </GlassCard>
+      </div>
 
       {pendingLink && (
-        <GlassCard className="space-y-3 border-amber-500/50 p-4">
+        <GlassCard className="space-y-3 border-amber-500/50 p-3 sm:p-4">
           <div className="text-xs font-black uppercase tracking-wider text-amber-300">
-            Hai dữ kiện này liên hệ với nhau theo cách nào?
+            Chọn lời giải thích cho dây nối đỏ
           </div>
           <p className="text-sm text-slate-200">
             {nodes.find((node) => node.id === pendingLink.from)?.label} ↔{' '}
@@ -430,7 +616,7 @@ export default function EvidenceBoardPage() {
                     key={clueId}
                     type="button"
                     onClick={() => handleConfirmEvidence(clueId)}
-                    className="rounded-lg border border-cyan-500/40 bg-cyan-950/40 px-3 py-2 text-xs font-semibold text-cyan-100 transition hover:border-cyan-300"
+                    className="min-h-11 rounded-lg border border-cyan-500/40 bg-cyan-950/40 px-3 py-2 text-left text-xs font-semibold text-cyan-100 transition hover:border-cyan-300"
                   >
                     {nodes.find((node) => node.id === clueId)?.label || clueId}
                   </button>

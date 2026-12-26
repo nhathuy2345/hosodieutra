@@ -66,7 +66,12 @@ export function RedStringBoard({
     return () => observer.disconnect();
   }, []);
 
-  const columns = containerWidth > 0 && containerWidth < 760 ? 2 : 4;
+  const columns =
+    containerWidth > 0 && containerWidth < 480
+      ? 1
+      : containerWidth > 0 && containerWidth < 760
+        ? 2
+        : 4;
   const rows = Math.max(1, Math.ceil(nodes.length / columns));
   const boardHeight = Math.max(560, rows * 230 + 40);
   const positionedNodes = nodes.map((node, index) => ({
@@ -174,7 +179,7 @@ export function RedStringBoard({
               top: `${node.y}%`,
               transform: 'translate(-50%, -50%)',
             }}
-            className={`group absolute z-20 w-44 rounded-sm bg-[#f5f0e6] p-2 pb-3 text-left shadow-[0_12px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ${rotation} hover:z-40 hover:scale-105 hover:rotate-0 ${
+            className={`group absolute z-20 w-[min(11rem,calc(100%-1rem))] rounded-sm bg-[#f5f0e6] p-2 pb-3 text-left shadow-[0_12px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ${rotation} hover:z-40 hover:scale-105 hover:rotate-0 ${
               isSelected
                 ? 'z-40 scale-105 ring-4 ring-amber-400'
                 : 'ring-1 ring-black/20'

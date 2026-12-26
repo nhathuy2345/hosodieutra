@@ -12,6 +12,7 @@ import {
   BookOpen,
   Search,
   FolderKanban,
+  Paperclip,
   Star,
   X,
   CheckCircle2,
@@ -88,6 +89,11 @@ export default function HomePage() {
   const [archiveError, setArchiveError] = useState('');
   const [nextStep, setNextStep] = useState<InvestigationStep | null>(null);
   const [nextStepError, setNextStepError] = useState('');
+  const [caseThumbnails, setCaseThumbnails] = useState<{
+    scene?: string;
+    suspect?: string;
+    clue?: string;
+  }>({});
 
   useEffect(() => {
     async function initHome() {
@@ -145,6 +151,38 @@ export default function HomePage() {
 
     refreshNextStep();
     window.addEventListener('case-progress-updated', handleProgressUpdate);
+
+    Promise.all([
+      supabase
+        .from('locations')
+        .select('scene_bg_url')
+        .eq('case_id', activeCaseId)
+        .not('scene_bg_url', 'is', null)
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('suspects')
+        .select('avatar_url')
+        .eq('case_id', activeCaseId)
+        .not('avatar_url', 'is', null)
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('clues')
+        .select('image_url')
+        .eq('case_id', activeCaseId)
+        .not('image_url', 'is', null)
+        .limit(1)
+        .maybeSingle(),
+    ]).then(([locRes, suspRes, clueRes]) => {
+      if (!active) return;
+      setCaseThumbnails({
+        scene: locRes.data?.scene_bg_url || undefined,
+        suspect: suspRes.data?.avatar_url || undefined,
+        clue: clueRes.data?.image_url || undefined,
+      });
+    });
+
     return () => {
       active = false;
       window.removeEventListener('case-progress-updated', handleProgressUpdate);
@@ -248,12 +286,15 @@ export default function HomePage() {
     }
   };
 
+  const defaultCaseCover = activeCase.cover_image_url || '/images/case-harbor.jpg';
+
   const quickMenus = [
     {
       label: 'BẢN ĐỒ THÀNH PHỐ',
       sub: 'CITY MAP',
       href: `/case/${activeCase.id}/map`,
       icon: Map,
+      bgImg: '/images/city-map.jpg',
     },
     {
       label: 'BẢNG MANH MỐI',
@@ -261,6 +302,7 @@ export default function HomePage() {
       href: `/case/${activeCase.id}/board`,
       icon: Network,
       stepKey: 'board' as const,
+      bgImg: caseThumbnails.scene || defaultCaseCover,
     },
     {
       label: 'HỒ SƠ NGHI PHẠM',
@@ -268,6 +310,7 @@ export default function HomePage() {
       href: `/case/${activeCase.id}/interrogate`,
       icon: FileSearch,
       stepKey: 'interrogate' as const,
+      bgImg: caseThumbnails.suspect || defaultCaseCover,
     },
     {
       label: 'PHÒNG PHÁP Y',
@@ -275,6 +318,7 @@ export default function HomePage() {
       href: `/case/${activeCase.id}/lab`,
       icon: Microscope,
       stepKey: 'lab' as const,
+      bgImg: caseThumbnails.clue || defaultCaseCover,
     },
     {
       label: 'TÁI HIỆN VỤ ÁN',
@@ -282,53 +326,59 @@ export default function HomePage() {
       href: `/case/${activeCase.id}/timeline`,
       icon: History,
       stepKey: 'timeline' as const,
+      bgImg: defaultCaseCover,
     },
   ];
 
   return (
-      <main className="relative min-h-screen w-full overflow-x-clip bg-[#080d15] text-slate-100 selection:bg-amber-400/30">
+      <main className="investigation-home relative min-h-screen w-full overflow-x-clip bg-[#080b0f] text-slate-100 selection:bg-amber-400/30">
       {/* Ảnh nền văn phòng thám tử */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 scale-105 bg-cover bg-center bg-no-repeat"
+        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/images/home-bg.jpg')" }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080d15]/75 via-[#080d15]/70 to-[#080d15]/95"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080b0f]/60 via-[#080b0f]/52 to-[#080b0f]/82"
       />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,_rgba(245,158,11,0.12),_transparent_55%)]"
       />
 
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1600px] flex-col gap-6 p-3 sm:p-5 lg:gap-7 lg:p-7">
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1600px] flex-col gap-5 p-3 sm:p-5 lg:gap-6 lg:p-7">
         <TopBar />
 
-        <section className="mx-auto my-2 grid w-full max-w-7xl flex-1 grid-cols-1 items-start gap-6 lg:my-5 lg:grid-cols-12 lg:items-stretch lg:gap-8">
+        <section className="mx-auto my-1 grid w-full max-w-[1200px] flex-1 grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-7">
           {/* Cột Trái: Tiêu đề & Thẻ vụ án hiện tại */}
           <div className="space-y-5 lg:col-span-5">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.9)]" />
-                Trung tâm điều tra
+                Hồ sơ mật
               </div>
-              <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] sm:text-4xl md:text-5xl">
-                HỒ SƠ <span className="text-amber-300">ĐIỀU TRA</span>
+              <h1 className="text-4xl font-black tracking-tight text-[#f4ecda] drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] sm:text-5xl">
+                Case<span className="text-amber-300">desk</span>
               </h1>
               <p className="max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
                 Lần theo chứng cứ, đối chiếu lời khai và tìm ra sự thật phía sau mỗi vụ án.
               </p>
             </div>
 
-            <GlassCard className="overflow-hidden p-0">
-              <div className="flex gap-4 p-4 sm:p-5">
-                <div className="h-28 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-600/80 bg-slate-800 sm:h-32 sm:w-28">
+            <GlassCard className="case-file-card relative p-0">
+              <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-28 w-28 rounded-full bg-amber-300/5 blur-3xl" />
+              <div className="flex gap-4 p-4 sm:gap-5 sm:p-5">
+                <div className="relative w-28 shrink-0 self-center rotate-[-2deg] bg-[#e6dcc4] p-2 pb-3 shadow-[0_12px_24px_rgba(0,0,0,0.4)] sm:w-36">
+                  <Paperclip className="absolute -top-3 left-3 z-10 h-7 w-7 -rotate-12 text-slate-300 drop-shadow-md" />
                   <img
                     src={activeCase.cover_image_url || '/images/case-harbor.jpg'}
                     alt={activeCase.title}
-                    className="h-full w-full object-cover"
+                    className="block h-auto w-full bg-slate-950"
                   />
+                  <div className="mt-1 truncate text-[8px] font-black uppercase tracking-wide text-[#3d3528]">
+                    {activeCase.id} • HỒ SƠ GỐC
+                  </div>
                 </div>
                 <div className="flex flex-1 flex-col justify-between">
                   <div>
@@ -370,13 +420,21 @@ export default function HomePage() {
           <div className="space-y-5 lg:col-span-7">
             <Link
               href={nextStep?.href || `/case/${activeCase.id}/scene`}
-              className="group relative flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-amber-300/35 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-slate-950/95 p-4 shadow-xl shadow-black/30 transition hover:border-amber-300/70 hover:shadow-amber-950/30 sm:gap-5 sm:p-6"
+              className="group relative flex min-h-36 items-center gap-4 overflow-hidden rounded-2xl border border-amber-300/40 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-slate-950/95 p-4 shadow-xl shadow-black/30 transition hover:border-amber-300/70 hover:shadow-amber-950/30 sm:gap-5 sm:p-5"
             >
               <span className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-gradient-to-b from-amber-300 to-amber-600" />
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/30 bg-amber-400/10 text-amber-200 transition group-hover:bg-amber-400/20 sm:h-14 sm:w-14">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] sm:block">
+                <img
+                  src={activeCase.cover_image_url || '/images/case-harbor.jpg'}
+                  alt=""
+                  className="h-full w-full object-contain opacity-35 transition duration-500 group-hover:opacity-50"
+                />
+                <span className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/40 to-transparent" />
+              </div>
+              <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/30 bg-amber-400/10 text-amber-200 transition group-hover:bg-amber-400/20 sm:h-14 sm:w-14">
                 <Search className="h-6 w-6 sm:h-7 sm:w-7" />
               </div>
-              <div className="min-w-0 flex-1 text-left">
+              <div className="relative z-10 min-w-0 flex-1 text-left">
                 <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/80">
                   {nextStep ? 'BƯỚC ĐỀ XUẤT' : 'Hồ sơ đang mở'}
                 </div>
@@ -386,8 +444,11 @@ export default function HomePage() {
                 <div className="mt-1 truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-xs">
                   {nextStep?.description || activeCase.subtitle || 'Chương 1: Khởi đầu điều tra'}
                 </div>
+                <span className="mt-3 inline-flex items-center gap-2 rounded-lg border border-amber-300/50 bg-amber-300 px-3 py-2 text-[9px] font-black uppercase tracking-wide text-[#19170f] shadow-lg shadow-amber-950/30 transition group-hover:bg-amber-200 sm:text-[10px]">
+                  Bắt đầu ngay
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </span>
               </div>
-              <ArrowRight className="h-5 w-5 shrink-0 text-amber-300 transition group-hover:translate-x-1" />
             </Link>
 
             <div className="flex items-end justify-between gap-3">
@@ -411,13 +472,21 @@ export default function HomePage() {
                   <Link
                     key={item.label}
                     href={item.href}
-                    className={`group flex min-h-32 flex-col justify-between rounded-xl border bg-slate-950/75 p-3.5 shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-slate-900/90 sm:p-4 ${
+                    className={`group relative flex min-h-32 flex-col justify-between overflow-hidden rounded-xl border bg-slate-950/75 p-3.5 shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:bg-slate-900/90 sm:p-4 ${
                       item.stepKey && nextStep?.key === item.stepKey
                         ? 'border-amber-400/70 ring-1 ring-amber-400/30'
                         : 'border-slate-700/80'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between">
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-[68%]">
+                      <img
+                        src={item.bgImg}
+                        alt=""
+                        className="h-full w-full object-cover opacity-30 transition duration-500 group-hover:scale-105 group-hover:opacity-45"
+                      />
+                      <span className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/75 to-transparent" />
+                    </div>
+                    <div className="relative z-10 flex w-full items-center justify-between">
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200 transition group-hover:border-amber-400/40 group-hover:bg-amber-400/15">
                         <Icon className="h-5 w-5 transition group-hover:scale-110" />
                       </div>
@@ -427,7 +496,7 @@ export default function HomePage() {
                         </span>
                       )}
                     </div>
-                    <div className="mt-5">
+                    <div className="relative z-10 mt-5">
                       <div className="text-[11px] font-bold tracking-wide text-slate-100 sm:text-xs">
                         {item.label}
                       </div>
@@ -443,12 +512,20 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => openNotebook('log')}
-                className="group flex min-h-32 flex-col justify-between rounded-xl border border-amber-500/30 bg-slate-950/75 p-3.5 text-left shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/60 hover:bg-slate-900/90 sm:p-4"
+                className="group relative flex min-h-32 flex-col justify-between overflow-hidden rounded-xl border border-amber-500/30 bg-slate-950/75 p-3.5 text-left shadow-lg shadow-black/20 backdrop-blur-md transition hover:-translate-y-0.5 hover:border-amber-400/60 hover:bg-slate-900/90 sm:p-4"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-[68%]">
+                  <img
+                    src={defaultCaseCover}
+                    alt=""
+                    className="h-full w-full object-cover opacity-30 transition duration-500 group-hover:scale-105 group-hover:opacity-45"
+                  />
+                  <span className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/75 to-transparent" />
+                </div>
+                <div className="relative z-10 flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/20 bg-amber-400/10 text-amber-200">
                   <BookOpen className="h-5 w-5 transition group-hover:scale-110" />
                 </div>
-                <div className="mt-5">
+                <div className="relative z-10 mt-5">
                   <div className="text-[11px] font-bold tracking-wide text-slate-100 sm:text-xs">
                     SỔ TAY ĐIỀU TRA
                   </div>
@@ -475,7 +552,7 @@ export default function HomePage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="case-briefing-title"
-            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#0f172a] p-5 shadow-2xl md:p-7"
+            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#141516] p-5 shadow-2xl md:p-7"
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
               <div>
@@ -602,7 +679,7 @@ export default function HomePage() {
       {/* Modal Sổ tay điều tra (2 tab: Tổng hợp manh mối + Hồ sơ các vụ án) */}
       {showNotebook && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-3xl rounded-2xl border border-slate-700 bg-[#0f172a] p-6 shadow-2xl">
+          <div className="w-full max-w-3xl rounded-2xl border border-slate-700 bg-[#141516] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
                 <h2 className="flex items-center gap-2 text-lg font-black uppercase text-white">
@@ -800,7 +877,7 @@ export default function HomePage() {
                         <img
                           src={c.cover_image_url || '/images/case-harbor.jpg'}
                           alt={c.title}
-                          className="h-20 w-24 shrink-0 rounded-lg object-cover"
+                          className="h-auto w-16 shrink-0 self-center rounded-lg border border-slate-600/70 bg-slate-950"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">

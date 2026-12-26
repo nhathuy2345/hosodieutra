@@ -182,12 +182,12 @@ setEvents(shuffleEvents(loaded));
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black uppercase tracking-wide text-white">
+          <h1 className="flex items-center gap-2 text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
             <Clock className="h-6 w-6 text-amber-400" />
-            <span>Tái hiện vụ án • {caseId}</span>
+            <span>TÁI HIỆN VỤ ÁN - VỤ ÁN {caseId}</span>
           </h1>
           <p className="text-xs text-slate-400">
-            Suy luận từ lời khai và vật chứng để xếp {events.length} sự kiện. Mốc giờ sẽ được mở sau khi tái hiện chính xác.
+            DÒNG THỜI GIAN • Sắp xếp {events.length} sự kiện theo đúng trình tự xảy ra vụ án.
           </p>
         </div>
 
@@ -200,7 +200,7 @@ setEvents(shuffleEvents(loaded));
       </div>
 
       {/* Trục thời gian */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {events.map((ev, index) => {
           const isMatch = ev.id === sortedIds[index];
           return (
@@ -266,77 +266,124 @@ setEvents(shuffleEvents(loaded));
         })}
       </div>
 
-      {anchorClueIds.length > 0 && (
-        <GlassCard className="space-y-3 border-cyan-500/30 p-4">
-          <div>
-            <h2 className="text-xs font-black uppercase tracking-wider text-cyan-200">
-              Chứng cứ neo mốc án mạng
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Chọn vật chứng có thời điểm khớp với mốc quan trọng trong dòng thời gian.
-            </p>
+      {/* Bố cục 3 cột bên dưới: CÁC MỐC THỜI GIAN | NEO MỐC | KẾT LUẬN RECONSTRUCTION */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Cột trái: CÁC MỐC THỜI GIAN */}
+        <GlassCard className="space-y-3 p-4 lg:col-span-3">
+          <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+            CÁC MỐC THỜI GIAN
           </div>
-          <div className="flex flex-wrap gap-2">
-            {clues
-              .filter(({ id }) => foundClueIds.includes(id))
-              .map((clue) => (
-                <button
-                  key={clue.id}
-                  type="button"
-                  onClick={() => setSelectedAnchorClueId(clue.id)}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                    selectedAnchorClueId === clue.id
-                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
-                      : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-cyan-500/60'
-                  }`}
-                >
-                  {clue.name}
-                </button>
-              ))}
+          <div className="space-y-2.5 border-l-2 border-slate-800 pl-3">
+            {events.map((ev) => (
+              <div key={ev.id} className="relative text-xs">
+                <span className="absolute -left-[17px] top-1 h-2 w-2 rounded-full bg-amber-400" />
+                <div className="font-bold text-amber-300">
+                  {isSolved ? ev.time : '??:??'}
+                </div>
+                <div className="text-slate-300">{ev.title}</div>
+              </div>
+            ))}
           </div>
-          {!clues.some(({ id }) => foundClueIds.includes(id)) && (
-            <p className="text-xs text-amber-200">
-              Cần thu thập vật chứng hỗ trợ trước khi neo mốc này.{' '}
-              <Link href={`/case/${caseId}/scene`} className="underline underline-offset-2">
-                Quay lại hiện trường
-              </Link>
-            </p>
-          )}
-          {checked && isSolved && !anchorFound && (
-            <p role="status" className="text-xs font-semibold text-amber-300">
-              Thứ tự sự kiện đúng, nhưng vật chứng được chọn chưa neo được mốc án mạng.
+        </GlassCard>
+
+        {/* Cột giữa: CHỨNG CỨ NEO MỐC ÁN MẠNG */}
+        <GlassCard className="space-y-3 border-cyan-500/30 p-4 lg:col-span-6">
+          <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-cyan-300">
+            ĐỐI CHIẾU SỰ THẬT & CHỨNG CỨ NEO MỐC
+          </div>
+          {anchorClueIds.length > 0 ? (
+            <>
+              <p className="text-xs text-slate-400">
+                Chọn vật chứng có thời điểm khớp với mốc quan trọng trong dòng thời gian:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {clues
+                  .filter(({ id }) => foundClueIds.includes(id))
+                  .map((clue) => (
+                    <button
+                      key={clue.id}
+                      type="button"
+                      onClick={() => setSelectedAnchorClueId(clue.id)}
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                        selectedAnchorClueId === clue.id
+                          ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
+                          : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-cyan-500/60'
+                      }`}
+                    >
+                      {clue.name}
+                    </button>
+                  ))}
+              </div>
+              {!clues.some(({ id }) => foundClueIds.includes(id)) && (
+                <p className="text-xs text-amber-200">
+                  Cần thu thập vật chứng hỗ trợ trước khi neo mốc này.{' '}
+                  <Link href={`/case/${caseId}/scene`} className="underline underline-offset-2">
+                    Quay lại hiện trường
+                  </Link>
+                </p>
+              )}
+              {checked && isSolved && !anchorFound && (
+                <p role="status" className="text-xs font-semibold text-amber-300">
+                  Thứ tự sự kiện đúng, nhưng vật chứng được chọn chưa neo được mốc án mạng.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Hoán đổi các thẻ sự kiện ở dòng thời gian phía trên để tái hiện chính xác trình tự vụ án.
             </p>
           )}
         </GlassCard>
-      )}
 
-      {/* Nút xác nhận */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="text-sm text-slate-300">
-          {checked && canCompleteTimeline && (
-            <span className="font-bold text-emerald-400">
-              Chúc mừng! Bạn đã tái hiện chính xác toàn bộ vụ án {caseId}.
-            </span>
-          )}
-          {checked && !canCompleteTimeline && !isSolved && (
-            <span className="font-bold text-amber-400">
-              Vẫn còn điểm sai lệch thời gian. Hãy hoán đổi các thẻ bị đánh dấu!
-            </span>
-          )}
-          {checked && !canCompleteTimeline && isSolved && (
-            <span className="font-bold text-amber-400">
-              Hãy chọn vật chứng hỗ trợ mốc án mạng trước khi hoàn tất.
-            </span>
-          )}
-        </div>
+        {/* Cột phải: KẾT LUẬN RECONSTRUCTION */}
+        <GlassCard className="flex flex-col justify-between gap-4 p-4 lg:col-span-3">
+          <div className="space-y-3">
+            <div className="border-b border-slate-800 pb-2 text-xs font-black uppercase tracking-widest text-amber-400">
+              KẾT LUẬN RECONSTRUCTION
+            </div>
 
-        <button
-          type="button"
-          onClick={handleVerify}
-          className="rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 px-8 py-3 text-sm font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110"
-        >
-          Hoàn thành tái hiện
-        </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-300">MỨC ĐỘ CHÍNH XÁC:</span>
+                <span className={`font-black ${isSolved ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  {accuracy}%
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-300"
+                  style={{ width: `${accuracy}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-300">
+              {checked && canCompleteTimeline && (
+                <span className="font-bold text-emerald-400">
+                  Chúc mừng! Bạn đã tái hiện chính xác toàn bộ vụ án {caseId}.
+                </span>
+              )}
+              {checked && !canCompleteTimeline && !isSolved && (
+                <span className="font-bold text-amber-400">
+                  Vẫn còn điểm sai lệch thời gian. Hãy hoán đổi các thẻ bị đánh dấu!
+                </span>
+              )}
+              {checked && !canCompleteTimeline && isSolved && (
+                <span className="font-bold text-amber-400">
+                  Hãy chọn vật chứng hỗ trợ mốc án mạng trước khi hoàn tất.
+                </span>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleVerify}
+            className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110"
+          >
+            TÁI HIỆN TOÀN BỘ VỤ ÁN
+          </button>
+        </GlassCard>
       </div>
     </div>
   );

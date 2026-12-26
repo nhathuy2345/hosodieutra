@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 
-export type LightMode = 'NORMAL' | 'FLASHLIGHT' | 'UV';
+export type LightMode = 'FLASHLIGHT' | 'UV';
 
 export interface LightPosition {
   x: number;
@@ -60,16 +60,14 @@ export function FlashlightLayer({
     <div
       onPointerMove={updateLightPosition}
       onPointerDown={updateLightPosition}
-      className={`relative overflow-hidden ${mode === 'NORMAL' ? 'touch-pan-y' : 'touch-none'} ${className}`}
+      className={`relative touch-none overflow-hidden ${className}`}
     >
       {children}
 
-      {mode !== 'NORMAL' && (
-        <div
-          className="pointer-events-none absolute inset-0 z-20 transition-[background] duration-75"
-          style={getOverlayStyle()}
-        />
-      )}
+      <div
+        className="pointer-events-none absolute inset-0 z-20 transition-[background] duration-75"
+        style={getOverlayStyle()}
+      />
     </div>
   );
 }

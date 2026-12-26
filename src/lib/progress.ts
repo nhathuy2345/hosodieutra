@@ -195,16 +195,16 @@ export interface LevelInfo {
 export function getLevelInfo(totalStars: number): LevelInfo {
   const safeXp = Math.max(0, Math.floor(Number.isFinite(totalStars) ? totalStars : 0));
   const ranks = [
-    { level: 1, minXp: 0, rank: 'Thực Tập Sinh' },
-    { level: 2, minXp: 100, rank: 'Điều Tra Viên Tập Sự' },
+    { level: 1, minXp: 0, rank: 'Thám Tử Tập Sự' },
+    { level: 2, minXp: 100, rank: 'Trợ Lý Thám Tử' },
     { level: 3, minXp: 250, rank: 'Điều Tra Viên' },
     { level: 4, minXp: 450, rank: 'Thám Tử Tư' },
-    { level: 5, minXp: 700, rank: 'Chuyên Viên Phân Tích' },
-    { level: 6, minXp: 1000, rank: 'Trưởng Nhóm Điều Tra' },
+    { level: 5, minXp: 700, rank: 'Chuyên Gia Phá Án' },
+    { level: 6, minXp: 1000, rank: 'Trưởng Nhóm Thám Tử' },
     { level: 7, minXp: 1400, rank: 'Thanh Tra Cao Cấp' },
-    { level: 8, minXp: 1900, rank: 'Bậc Thầy Suy Luận' },
+    { level: 8, minXp: 1900, rank: 'Thám Tử Bậc Thầy' },
     { level: 9, minXp: 2500, rank: 'Thám Tử Huyền Thoại' },
-    { level: 10, minXp: 3200, rank: 'Cục Trưởng Điều Tra' },
+    { level: 10, minXp: 3200, rank: 'Đại Thám Tử' },
   ];
 
   let rankIndex = 0;
@@ -246,7 +246,7 @@ export interface PlayerProfile {
 
 const DEFAULT_PROFILE: Omit<PlayerProfile, 'id'> = {
   display_name: 'Thám tử Trần Vũ',
-  rank: 'Thực Tập Sinh',
+  rank: 'Thám Tử Tập Sự',
   level: 1,
   energy: 120,
   max_energy: 120,

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -33,6 +33,7 @@ interface CaseNavigationProps {
 export function CaseNavigation({ caseId }: CaseNavigationProps) {
   const { playSoundEffect } = useAmbientAudio();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const activeTabRef = useRef<HTMLAnchorElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const [isSolved, setIsSolved] = useState(false);
@@ -56,7 +57,11 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
     { label: 'Kết luận', href: `/case/${caseId}/verdict`, icon: Gavel, stepKey: 'verdict' },
   ];
 
-  const section = pathname.split('/').filter(Boolean).pop() || 'scene';
+  const routeSection = pathname.split('/').filter(Boolean).pop() || 'scene';
+  const section =
+    routeSection === 'scene' && searchParams.get('view') === 'cctv'
+      ? 'surveillance'
+      : routeSection;
   const guideBySection: Record<string, { title: string; steps: string[] }> = {
     map: {
       title: 'Cách dùng bản đồ',
@@ -69,7 +74,7 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
     scene: {
       title: 'Cách khám nghiệm hiện trường',
       steps: [
-        'Chọn Đèn sáng để xem toàn cảnh hoặc Đèn pin để soi từng vùng.',
+        'Dùng Đèn pin để soi từng vùng hiện trường.',
         'Nút UV chỉ bật khi cần tìm dấu vết ẩn.',
         'Di chuyển đèn đến dấu vết, đọc mô tả rồi nhấn “Thu thập vật chứng”.',
       ],
@@ -88,6 +93,14 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
         'Chọn lần lượt hai thẻ có liên quan.',
         'Chọn câu giải thích đúng cho mối liên hệ.',
         'Chọn vật chứng trực tiếp hỗ trợ rồi xác nhận.',
+      ],
+    },
+    surveillance: {
+      title: 'Cách trích xuất camera',
+      steps: [
+        'Chọn camera đang hoạt động trong danh sách.',
+        'Dùng thanh timeline hoặc nút tua để tìm đúng thời điểm.',
+        'Trích xuất khung hình, kiểm tra vật chứng liên kết rồi nhấn “Thu thập vật chứng”.',
       ],
     },
     interrogate: {
@@ -233,15 +246,15 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
     <>
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 shadow-lg shadow-black/20 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <BackButton href="/home" label="Trang chủ" />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             {isSolved && (
               <button
                 type="button"
                 onClick={openArchive}
                 disabled={archiveLoading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2 py-2 text-[9px] font-black uppercase tracking-wide text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-60 sm:px-3 sm:text-[10px]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2 py-2 text-[9px] font-black uppercase tracking-wide text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-60 sm:px-3 sm:text-[10px]"
               >
                 <BookOpen className="h-4 w-4 shrink-0" />
                 <span>{archiveLoading ? 'Đang mở...' : 'ĐỌC LẠI HỒ SƠ VỤ ÁN'}</span>
@@ -251,14 +264,19 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
               <button
                 type="button"
                 onClick={() => setShowGuide(true)}
-                className="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-2 py-2 text-[9px] font-black uppercase tracking-wide text-cyan-100 transition hover:bg-cyan-400/20 sm:px-3 sm:text-[10px]"
+                className="min-h-11 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2 py-2 text-[9px] font-black uppercase tracking-wide text-amber-100 transition hover:bg-amber-400/20 sm:px-3 sm:text-[10px]"
               >
                 Hướng dẫn
               </button>
             )}
             <AudioToggle />
-            <div className="rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-amber-200 sm:text-xs">
-              Hồ sơ {caseId}
+            <div className="flex min-h-11 flex-col justify-center rounded-lg border border-amber-400/25 bg-amber-400/10 px-2 py-1 sm:px-3">
+              <span className="text-[8px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                Casedesk
+              </span>
+              <span className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-200 sm:text-xs sm:tracking-[0.16em]">
+                Hồ sơ {caseId}
+              </span>
             </div>
           </div>
         </div>
@@ -282,7 +300,7 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
                   onClick={() => playSoundEffect('click')}
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={`${tab.label}${isRecommended ? ' — bước tiếp theo được đề xuất' : ''}`}
-                  className={`relative inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                  className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                     isRecommended
                       ? 'border-amber-400/60 bg-amber-400/10 text-amber-200'
                       : isActive
@@ -332,9 +350,9 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
         aria-modal="true"
         aria-labelledby="case-guide-title"
       >
-        <div className="w-full max-w-lg rounded-2xl border border-cyan-500/40 bg-slate-900 p-5 text-slate-100 shadow-2xl">
+        <div className="w-full max-w-lg rounded-2xl border border-amber-500/40 bg-slate-900 p-5 text-slate-100 shadow-2xl">
           <div className="border-b border-slate-700 pb-3">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
               Hướng dẫn vụ án dễ
             </p>
             <h2 id="case-guide-title" className="mt-1 text-lg font-black text-white">
@@ -347,7 +365,7 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
                 key={step}
                 className="flex gap-3 rounded-lg border border-slate-700 bg-slate-950/70 p-3"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-xs font-black text-cyan-200">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-xs font-black text-amber-200">
                   {index + 1}
                 </span>
                 <p className="text-xs leading-relaxed text-slate-200">{step}</p>
@@ -368,7 +386,7 @@ export function CaseNavigation({ caseId }: CaseNavigationProps) {
             <button
               type="button"
               onClick={closeGuide}
-              className="rounded-lg bg-cyan-400 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-cyan-300"
+              className="rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-black uppercase text-slate-950 transition hover:bg-amber-300"
             >
               Đã hiểu
             </button>
